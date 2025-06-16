@@ -31,6 +31,7 @@ async def create_organization_service(data: OrganizationCreateRequest):
 
 # Get organization info service
 async def get_organization_info_service(org) -> OrganizationResponse:
+    print(org)
     return OrganizationResponse(
         organization_id=org.id,
         organization_name=org.organization_name,

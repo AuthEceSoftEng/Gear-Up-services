@@ -7,20 +7,19 @@ from datetime import datetime
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
 from utilities.collection_utils import get_collection_by_id
-from dependencies import generate_filter_condition, aggregate_data
+from dependencies import generate_filter_condition, aggregate_data, get_organization_id
 from dependencies import check_organization_exists, check_project_exists, verify_api_key_access, verify_endpoint_access, verify_write_access
 from utilities.collection_utils import check_collection_exists
 from utilities.cassandra_connector import get_cassandra_session
 session = get_cassandra_session()
 
-router = APIRouter(dependencies=[Depends(check_organization_exists), Depends(check_project_exists)])
+router = APIRouter(dependencies=[Depends(check_project_exists)])
 TAG = "Get Data Statistics"
 
-@router.get("/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/statistics", 
+@router.get("/projects/{project_id}/collections/{collection_id}/statistics", 
             tags=[TAG], 
             dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)])
 async def get_collection_statistics(
-    organization_id: uuid.UUID,
     project_id: uuid.UUID,
     collection_id: uuid.UUID,
     attribute: str,
@@ -32,15 +31,12 @@ async def get_collection_statistics(
     order: Optional[str] = Query(None, enum=["asc", "desc"]),
     group_by: Optional[str] = Query(None)
 ):
+    organization_id = get_organization_id()
     # Get names from IDs
     organization = get_organization_by_id(organization_id)
     organization_name = organization.organization_name
     project_name = get_project_by_id(project_id, organization_id).project_name
     collection_name = get_collection_by_id(collection_id, project_id, organization_id).collection_name
-
-    # Form the keyspace and table names
-    keyspace_name = organization_name.lower()
-    table_name = f"{project_name.lower()}_{collection_name.lower()}"
 
     # Get schema information
     schema_query = """
@@ -48,8 +44,18 @@ async def get_collection_statistics(
     FROM system_schema.columns 
     WHERE keyspace_name=%s AND table_name=%s
     """
-    rows = session.execute(schema_query, (keyspace_name, table_name))
+    # Try with exact case first
+    rows = session.execute(schema_query, (organization_name, f"{project_name}_{collection_name}"))
     schema = {row.column_name: row.type for row in rows}
+
+    # If no schema found, try with lowercase as fallback
+    if not schema:
+        rows = session.execute(schema_query, (organization_name.lower(), f"{project_name.lower()}_{collection_name.lower()}"))
+        schema = {row.column_name: row.type for row in rows}
+
+    # For the actual query, use proper quoting for case sensitivity
+    keyspace_name = f'"{organization_name}"'
+    table_name = f'"{project_name}_{collection_name}"'
 
     # Validate attribute
     if attribute not in schema:

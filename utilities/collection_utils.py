@@ -2,7 +2,7 @@ import datetime
 from cassandra.cluster import Session
 from fastapi import HTTPException, status
 from collections.abc import Mapping, Sequence
-from dependencies import contains_special_characters
+from dependencies import contains_special_characters, get_organization_id
 from typing import Dict, Any, List
 from models.collection_models import CollectionCreateRequest, CollectionUpdateRequest
 from utilities.cassandra_connector import get_cassandra_session
@@ -141,16 +141,21 @@ async def fetch_collection_by_name(organization_id: uuid.UUID, project_id: uuid.
     return session.execute(query, (collection_name, project_id, organization_id)).one()
 
 async def fetch_collection_schema(organization_name: str, project_name: str, collection_name: str):
-    # Fetch the schema of the collection from the system tables
-    keyspace_name = organization_name
-    table_name = f'"{project_name}_{collection_name}"'
+    # Try with exact case first
     schema_query = """
     SELECT column_name, type 
     FROM system_schema.columns 
     WHERE keyspace_name=%s AND table_name=%s
     """
-    rows = session.execute(schema_query, (keyspace_name, table_name))
-    return {row.column_name: row.type for row in rows}
+    rows = session.execute(schema_query, (organization_name, f"{project_name}_{collection_name}"))
+    flat_schema = {row.column_name: row.type for row in rows}
+    
+    # If no schema found, try with lowercase as fallback
+    if not flat_schema:
+        rows = session.execute(schema_query, (organization_name.lower(), f"{project_name.lower()}_{collection_name.lower()}"))
+        flat_schema = {row.column_name: row.type for row in rows}
+    
+    return unflatten_schema(flat_schema)
 
 # Fetch all collections for a project
 def fetch_all_collections(organization_id: uuid.UUID, project_id: uuid.UUID):
@@ -164,7 +169,7 @@ async def create_cassandra_table(organization_name: str, project_name: str, data
     table_name = f'"{project_name}_{data.name}"'
     # If the schema contains lists, ensure they are consistent
     if isinstance(data.collection_schema, list):
-        if not is_list_of_same_schema(data.schema):
+        if not is_list_of_same_schema(data.collection_schema):
             raise HTTPException(
                 status_code=400, 
                 detail="The provided schema contains lists with inconsistent types."
@@ -218,11 +223,23 @@ async def delete_kafka_topic(organization_name: str, project_name: str, collecti
     kafka_topic_name = f"{organization_name}.{project_name}.{collection_name}"
     kafka_admin_client = get_kafka_admin_client()
     try:
-        kafka_admin_client.delete_topics([kafka_topic_name])
+        # Delete the topic and get the futures
+        fs = kafka_admin_client.delete_topics([kafka_topic_name])
+        
+        # Wait for operation to complete and check results
+        for topic, f in fs.items():
+            try:
+                f.result(timeout=30)  # 30-second timeout
+                print(f"Topic {topic} deleted successfully")
+            except Exception as e:
+                print(f"Failed to delete topic {topic}: {e}")
+                raise HTTPException(status_code=500, 
+                    detail=f"Failed to delete Kafka topic {topic}: {str(e)}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to delete Kafka topic: {str(e)}")
-def check_collection_exists(collection_id: uuid.UUID, project_id: uuid.UUID, organization_id: uuid.UUID):
-    collection = get_collection_by_id(collection_id, project_id, organization_id)
+        raise HTTPException(status_code=500, 
+            detail=f"Failed to delete Kafka topic {kafka_topic_name}: {str(e)}")
+def check_collection_exists(collection_id: uuid.UUID, project_id: uuid.UUID):
+    collection = get_collection_by_id(collection_id, project_id, get_organization_id())
     if not collection:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Collection not found.")
     return collection
@@ -260,3 +277,36 @@ async def insert_data_into_table(
                 status_code=500,
                 detail=f"Failed to insert data into Cassandra: {str(e)}"
             )
+def unflatten_schema(flattened_schema: dict, sep: str = '$') -> dict:
+    """Reconstruct a nested schema from flattened column names"""
+    result = {}
+    for key, value in flattened_schema.items():
+        parts = key.split(sep)
+        d = result
+        for part in parts[:-1]:
+            if part not in d:
+                d[part] = {}
+            d = d[part]
+        d[parts[-1]] = value
+    return result
+
+def unflatten_data(flattened_data: dict, sep: str = '$') -> dict:
+    """
+    Reconstruct a nested data structure from flattened keys.
+    Similar to unflatten_schema but handles actual data values.
+    """
+    result = {}
+    for key, value in flattened_data.items():
+        # Skip system columns like day and timestamp if desired
+        if key in ['day', 'timestamp']:
+            result[key] = value
+            continue
+            
+        parts = key.split(sep)
+        d = result
+        for part in parts[:-1]:
+            if part not in d:
+                d[part] = {}
+            d = d[part]
+        d[parts[-1]] = value
+    return result

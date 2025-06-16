@@ -56,9 +56,29 @@ async def update_collection_service(organization_id: uuid.UUID, project_id: uuid
     return {"message": "Collection updated successfully"}
 
 async def delete_collection_service(organization_id: uuid.UUID, project_id: uuid.UUID, collection_id: uuid.UUID):
-    await delete_cassandra_table(organization_id, project_id,collection_id)
-    await delete_kafka_topic(organization_id, project_id, collection_id)
+    # Get names needed for resource cleanup
+    organization = get_organization_by_id(organization_id)
+    project = get_project_by_id(project_id, organization_id)
+    collection = get_collection_by_id(collection_id, project_id, organization_id)
+    
+    organization_name = organization.organization_name
+    project_name = project.project_name
+    collection_name = collection.collection_name
+    
+    # Stop and remove the consumer container
+    try:
+        container_name = f"{organization_name}_{project_name}_{collection_name}_consumer"
+        container = docker_client.containers.get(container_name)
+        container.stop()
+        container.remove()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to stop consumer container: {str(e)}")
+    
+    # Delete associated resources
+    await delete_cassandra_table(organization_id, project_id, collection_id)
+    await delete_kafka_topic(organization_name, project_name, collection_name)
     await delete_collection_from_db(collection_id)
+    
     return {"message": "Collection deleted successfully"}
 
 async def get_all_collections_service(organization_id: uuid.UUID, project_id: uuid.UUID):
@@ -92,5 +112,5 @@ async def get_collection_info_service(organization_id: uuid.UUID, project_id: uu
             tags=row.tags if row.tags else [],
             creation_date=str(row.creation_date),
             collection_schema= await fetch_collection_schema(get_organization_by_id(organization_id,).organization_name, get_project_by_id(project_id, organization_id).project_name, row.collection_name)
-        ) 
+        )
 

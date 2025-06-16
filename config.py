@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 
     # Other Settings
     api_key_secret: str = os.getenv("API_KEY_SECRET", "default-api-key-secret")
-
+    organization_id: str = os.getenv("NOSTRADAMUS_ORGANIZATION_ID", "default-organization-id")
     class Config:
         case_sensitive = True  # Ensure environment variables are case sensitive
 

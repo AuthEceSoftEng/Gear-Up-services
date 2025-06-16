@@ -14,9 +14,14 @@ import uuid
 from typing import Optional,List
 import pandas as pd
 from datetime import datetime, timedelta
+from config import settings
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/token", auto_error=False)
 header_scheme = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+def get_organization_id() -> uuid.UUID:
+    """Dependency to inject the organization ID from settings"""
+    return uuid.UUID(settings.organization_id)
 
 def get_current_user_from_jwt(token: str = Depends(oauth2_scheme)):
     if token is not None:
@@ -28,6 +33,7 @@ def get_current_user_from_jwt(token: str = Depends(oauth2_scheme)):
     else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No credentials provided")
 def validate_api_key(api_key: str, project_id: uuid.UUID):
+    print(f"Validating API key: {api_key} for project: {project_id}")
     query = "SELECT key_type, project_id FROM api_keys WHERE api_key=%s AND project_id=%s LIMIT 1 allow filtering"
     session = get_cassandra_session()
     try:
@@ -52,11 +58,10 @@ def verify_superadmin(current_user: dict = Depends(get_current_user_from_jwt)):
     return current_user
 
 def verify_user_belongs_to_organization(
-    organization_id: uuid.UUID,
     current_user: dict = Depends(get_current_user_from_jwt)
 ):
     # Check if the user is a superadmin or belongs to the organization
-    if current_user.role != "superadmin" and current_user.organization_id != organization_id:
+    if current_user.role != "superadmin" and current_user.organization_id != get_organization_id():
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"You don't have access to this organization."
@@ -65,14 +70,13 @@ def verify_user_belongs_to_organization(
 
 
 def verify_endpoint_access(
-        organization_id: uuid.UUID,
         project_id: uuid.UUID,
         jwt_token: Optional[str] = Depends(oauth2_scheme),
         api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)
 ):
     roles = ['master','read','write']
     if jwt_token:
-        return verify_user_belongs_to_organization(organization_id, get_current_user_from_jwt(jwt_token))
+        return verify_user_belongs_to_organization(get_current_user_from_jwt(jwt_token))
     elif api_key:
         return verify_api_key_access(project_id, roles, api_key)
     raise HTTPException(
@@ -80,13 +84,12 @@ def verify_endpoint_access(
         detail="No credentials provided"
         )
 def verify_master_access(
-        organization_id: uuid.UUID,
         project_id: uuid.UUID,
         jwt_token: Optional[str] = Depends(oauth2_scheme),
         api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)
 ):
     if jwt_token:
-        return verify_user_belongs_to_organization(organization_id, get_current_user_from_jwt(jwt_token))
+        return verify_user_belongs_to_organization(get_organization_id(), get_current_user_from_jwt(jwt_token))
     elif api_key:
         return verify_api_key_access(project_id, ['master'], api_key)
     raise HTTPException(
@@ -138,7 +141,7 @@ def check_organization_exists(organization_id: uuid.UUID):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found.")
     return organization
 
-def check_project_exists(project_id: uuid.UUID, organization_id: uuid.UUID):
+def check_project_exists(project_id: uuid.UUID, organization_id: uuid.UUID = Depends(get_organization_id)):
     project = get_project_by_id(project_id, organization_id)
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")

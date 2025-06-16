@@ -168,3 +168,4 @@ cython_debug/
 .project
 .pydevproject
 .settings/
+.github/workflows/cicd.yml

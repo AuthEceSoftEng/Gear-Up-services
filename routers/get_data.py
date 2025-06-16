@@ -3,8 +3,8 @@ from utilities.project_utils import get_project_by_id
 from utilities.collection_utils import get_collection_by_id
 from utilities.cassandra_connector import get_cassandra_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Body
-from dependencies import check_organization_exists, check_project_exists, verify_api_key_access, verify_endpoint_access, verify_write_access
-from utilities.collection_utils import check_collection_exists
+from dependencies import check_organization_exists, check_project_exists, verify_api_key_access, verify_endpoint_access, verify_write_access, get_organization_id
+from utilities.collection_utils import check_collection_exists, unflatten_data  # Add this import
 from typing import List, Dict, Union
 import uuid
 from config import settings
@@ -26,7 +26,7 @@ from dependencies import generate_filter_condition
 session = get_cassandra_session()
 
 
-router = APIRouter(dependencies=[Depends(check_organization_exists), Depends(check_project_exists)])
+router = APIRouter(dependencies=[Depends(check_project_exists)])
 TAG = "Get Data"
 
 class Filter(BaseModel):
@@ -39,25 +39,26 @@ class OrderBy(BaseModel):
     field: str
     order: str  # 'asc' or 'desc'
 
-@router.get("/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/get_data", 
+@router.get("/projects/{project_id}/collections/{collection_id}/get_data", 
             tags=[TAG], 
             dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)])
 async def get_data_from_collection(
-    organization_id: uuid.UUID,
     project_id: uuid.UUID,
     collection_id: uuid.UUID,
     attributes: List[str] = Query(None),
     filters: Optional[str] = Query(None),
-    order_by: Optional[str] = Query(None)
+    order_by: Optional[str] = Query(None),
+    nested: bool = Query(True)  # Add parameter to control nested output
 ):
+    organization_id = get_organization_id()
     # Get names from IDs
     organization_name = get_organization_by_id(organization_id).organization_name
     project_name = get_project_by_id(project_id, organization_id).project_name
     collection_name = get_collection_by_id(collection_id, project_id, organization_id).collection_name
     
     # Form the keyspace and table names
-    keyspace_name = organization_name.lower()
-    table_name = f"{project_name.lower()}_{collection_name.lower()}"
+    keyspace_name = f'"{organization_name}"'
+    table_name = f'"{project_name}_{collection_name}"'
     
     # Get schema information
     schema_query = """
@@ -65,8 +66,35 @@ async def get_data_from_collection(
     FROM system_schema.columns 
     WHERE keyspace_name=%s AND table_name=%s
     """
-    rows = session.execute(schema_query, (keyspace_name, table_name))
+    
+    # Debug information
+    print(f"Looking for schema with: keyspace={organization_name}, table={project_name}_{collection_name}")
+    
+    # IMPORTANT: For system_schema queries, Cassandra requires EXACT case matching
+    rows = session.execute(schema_query, (organization_name, f"{project_name}_{collection_name}"))
     schema = {row.column_name: row.type for row in rows}
+    
+    # If no schema found, try fallbacks with different case combinations
+    if not schema:
+        print("No schema found with exact case, trying alternative cases...")
+        
+        # Try all lowercase
+        rows = session.execute(schema_query, (organization_name.lower(), f"{project_name.lower()}_{collection_name.lower()}"))
+        schema = {row.column_name: row.type for row in rows}
+        
+        # If still empty, check if table exists at all
+        if not schema:
+            table_query = "SELECT table_name FROM system_schema.tables WHERE keyspace_name=%s"
+            tables = [r.table_name for r in session.execute(table_query, (organization_name,))]
+            print(f"Tables in keyspace: {tables}")
+            
+            # Only raise error if we need to validate attributes
+            if attributes:
+                raise HTTPException(
+                    status_code=422, 
+                    detail=f"Collection '{collection_name}' does not have a defined schema"
+                )
+    
     # Validate attributes
     if attributes:
         invalid_attrs = [attr for attr in attributes if attr not in schema]
@@ -120,6 +148,14 @@ async def get_data_from_collection(
     try:
         results = session.execute(query)
         results_list = [dict(row._asdict()) for row in results]
+        
+        # Transform results if nested=True
+        if nested:
+            # Replace underscores with $ in column names for proper unflattening
+            results_list = [
+                unflatten_data({k.replace('_', '$'): v for k, v in item.items()}) 
+                for item in results_list
+            ]
     except Exception as e:
         raise HTTPException(
             status_code=500,

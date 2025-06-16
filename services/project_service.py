@@ -14,7 +14,7 @@ from dependencies import contains_special_characters, get_organization_by_id
 async def create_project_service(organization_id: uuid.UUID, project_data: ProjectCreateRequest):
     # Create the project and return its data in response format
     if contains_special_characters(project_data.project_name, allow_spaces=False, allow_underscores=False):
-         raise HTTPException(status_code=400, detail="Invalid name format. Names can only contain latin letters and numbers.")       
+         raise HTTPException(status_code=400, detail="Invalid name format. Names can only contain latin letters, numbers and underscores.")       
     project = await create_project_in_db(organization_id, project_data)
     return {"message": f"Project {project_data.project_name} created succesfully", "id": project}
 
