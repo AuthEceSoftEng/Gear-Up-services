@@ -5,7 +5,8 @@ from utilities.project_utils import (
     update_project_in_db,
     delete_project_in_db,
     get_all_organization_projects_from_db,
-    get_project_by_id
+    get_project_by_id,
+    get_project_by_name
 )
 from typing import List
 from models.project_models import ProjectCreateRequest, ProjectUpdateRequest, ProjectResponse
@@ -13,8 +14,14 @@ from dependencies import contains_special_characters, get_organization_by_id
 
 async def create_project_service(organization_id: uuid.UUID, project_data: ProjectCreateRequest):
     # Create the project and return its data in response format
-    if contains_special_characters(project_data.project_name, allow_spaces=False, allow_underscores=False):
-         raise HTTPException(status_code=400, detail="Invalid name format. Names can only contain latin letters, numbers and underscores.")       
+    if contains_special_characters(project_data.project_name, allow_spaces=False, allow_underscores=True):
+         raise HTTPException(status_code=400, detail="Invalid name format. Names can only contain latin letters, numbers and underscores.")
+    
+    # Check if project with same name exists
+    existing_project = await get_project_by_name(organization_id, project_data.project_name)
+    if existing_project:
+        raise HTTPException(status_code=409, detail="Project with this name already exists")
+         
     project = await create_project_in_db(organization_id, project_data)
     return {"message": f"Project {project_data.project_name} created succesfully", "id": project}
 
@@ -52,4 +59,4 @@ async def get_project_by_id_service(row) -> ProjectResponse:
             description=row.description,
             tags=row.tags if row.tags else [],
             creation_date=str(row.creation_date)
-        ) 
+        )

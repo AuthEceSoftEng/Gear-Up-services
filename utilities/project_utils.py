@@ -52,3 +52,12 @@ def get_project_by_id(project_id: uuid.UUID, organization_id: uuid.UUID):
 
     query = "SELECT id, project_name, description, tags, creation_date, organization_id FROM project WHERE id=%s AND organization_id=%s LIMIT 1 ALLOW FILTERING"
     return session.execute(query, (project_id,organization_id)).one()
+
+async def get_project_by_name(organization_id: uuid.UUID, project_name: str):
+    query = "SELECT id FROM project WHERE organization_id=%s AND project_name=%s ALLOW FILTERING"
+    result = session.execute(query, (organization_id, project_name))
+    # Check if there are any rows
+    rows = list(result)
+    if rows:
+        return rows[0]  # Return the first row
+    return None  # Return None if no rows found
