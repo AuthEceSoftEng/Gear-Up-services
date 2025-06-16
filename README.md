@@ -1,6 +1,6 @@
-# ecoready-services
+# Nostradamus IoTO API
 
-Ecoready Services exposes a Swagger UI, via which anyone can see the services and call them (if they are authorized), located at https:/ecoready-services.issel.ee.auth.gr/docs .
+Nostradamus IoTO API exposes a Swagger UI, via which anyone can see the services and call them (if they are authorized), located at https://nostradamus-ioto.issel.ee.auth.gr/docs
 
 
 ## Getting Started 
@@ -15,8 +15,8 @@ Make sure you have Python and pip installed on your machine.
 
 1. Clone the repository:
     ```bash
-    git clone https://github.com/AuthEceSoftEng/ecoready-services.git
-    cd ecoready-services
+    git clone https://github.com/robotics-4-all/nostradamus-ioto-api.git
+    cd nostradamus-ioto-api
     ``` 
 
 2. Create a virtual environment and activate it:
@@ -32,7 +32,7 @@ Make sure you have Python and pip installed on your machine.
 
 ### Running the Application
 
-To deploy the Ecoready services, run the following command:
+To deploy the nostradamus ioto api services, run the following command:
 
 ```bash
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
