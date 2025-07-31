@@ -77,11 +77,16 @@ def validate_message_against_simple_schema(message: Dict, simple_schema: Dict[st
     if extra_fields:
         errors.append(f"Extra fields not allowed: {', '.join(extra_fields)}")
     
-    # Validate field types
+    # Validate field types, allow None (null) values for all fields except 'key' and 'timestamp'
     for field_name, expected_type in simple_schema.items():
         if field_name in message:
             value = message[field_name]
-            
+            if value is None:
+                if field_name in ('key', 'timestamp'):
+                    errors.append(f"Field '{field_name}' cannot be null")
+                    continue
+                else:
+                    continue  # Accept null (None) values for other fields
             if expected_type == 'int' and not isinstance(value, int):
                 errors.append(f"Field '{field_name}' should be integer, got {type(value).__name__}")
             elif expected_type == 'float' and not isinstance(value, (int, float)):
@@ -100,7 +105,6 @@ def validate_message_against_simple_schema(message: Dict, simple_schema: Dict[st
                     datetime.fromisoformat(value.replace('Z', '+00:00'))
                 except ValueError:
                     errors.append(f"Field '{field_name}' should be valid timestamp format (ISO 8601)")
-    
     return len(errors) == 0, '; '.join(errors)
 
 

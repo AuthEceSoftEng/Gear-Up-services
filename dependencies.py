@@ -267,4 +267,8 @@ def aggregate_data(data, interval_value, interval_unit, stat, attribute, group_b
 
     # Round the values to 3 decimal places
     grouped[f"{stat}_{attribute}"] = grouped[f"{stat}_{attribute}"].round(3)
+
+    import numpy as np
+    # Replace NaN and infinite values with None for JSON serialization
+    grouped = grouped.replace([float('inf'), float('-inf'), np.inf, -np.inf, np.nan, pd.NA], None)
     return grouped.to_dict(orient='records')
