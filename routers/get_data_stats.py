@@ -110,11 +110,15 @@ async def get_collection_statistics(
                 original_name = column_name
                 for schema_col in schema.keys():
                     # Convert schema column name to Python identifier format for comparison
+                    # Replace all special characters with underscores (except % which gets removed)
                     python_identifier = (schema_col
                                        .replace('-', '_')
                                        .replace('@', '_')
                                        .replace('%', '')  # % gets completely removed, not replaced with _
                                        .replace('.', '_')
+                                       .replace('/', '_')
+                                       .replace(':', '_')  # Add colon support
+                                       .replace(' ', '_')  # Add space support
                                        .replace('$', '_'))
                     if python_identifier == column_name:
                         original_name = schema_col
