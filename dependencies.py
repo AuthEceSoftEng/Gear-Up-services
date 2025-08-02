@@ -118,10 +118,19 @@ def verify_api_key_access(
     key_type, key_project_id = validate_api_key(api_key, project_id)
     return check_api_key(key_type, key_project_id, project_id, roles)
 
-def contains_special_characters(s, allow_spaces=True, allow_underscores=True):
+def contains_special_characters(s, allow_spaces=True, allow_underscores=True, allow_special_chars=True):
     if s.strip() == "":
         return True
-    # Regex pattern that matches any special character except underscore
+    
+    # Check if dollar sign is present (reserved for flattening)
+    if '$' in s:
+        return True
+    
+    # If allowing special characters, only check for dollar sign
+    if allow_special_chars:
+        return False
+    
+    # Legacy validation (letters, numbers, underscores, spaces only)
     if allow_underscores:
         if allow_spaces:
             pattern = r"[^a-zA-Z0-9_ ]"
@@ -150,44 +159,44 @@ def check_project_exists(project_id: uuid.UUID, organization_id: uuid.UUID = Dep
 def generate_filter_condition(prop_name, operator, prop_value):
     if operator == "eq":
         if isinstance(prop_value, (int, float)):
-            return f"{prop_name} = {prop_value}"
+            return f'"{prop_name}" = {prop_value}'
         else:
-            return f"{prop_name} = '{prop_value}'"
+            return f'"{prop_name}" = \'{prop_value}\''
     elif operator == "ne":
         if isinstance(prop_value, (int, float)):
-            return f"{prop_name} != {prop_value}"
+            return f'"{prop_name}" != {prop_value}'
         else:
-            return f"{prop_name} != '{prop_value}'"
+            return f'"{prop_name}" != \'{prop_value}\''
     elif operator == "lt":
         if isinstance(prop_value, (int, float)):
-            return f"{prop_name} < {prop_value}"
+            return f'"{prop_name}" < {prop_value}'
         else:
-            return f"{prop_name} < '{prop_value}'"
+            return f'"{prop_name}" < \'{prop_value}\''
     elif operator == "lte":
         if isinstance(prop_value, (int, float)):
-            return f"{prop_name} <= {prop_value}"
+            return f'"{prop_name}" <= {prop_value}'
         else:
-            return f"{prop_name} <= '{prop_value}'"
+            return f'"{prop_name}" <= \'{prop_value}\''
     elif operator == "gt":
         if isinstance(prop_value, (int, float)):
-            return f"{prop_name} > {prop_value}"
+            return f'"{prop_name}" > {prop_value}'
         else:
-            return f"{prop_name} > '{prop_value}'"
+            return f'"{prop_name}" > \'{prop_value}\''
     elif operator == "gte":
         if isinstance(prop_value, (int, float)):
-            return f"{prop_name} >= {prop_value}"
+            return f'"{prop_name}" >= {prop_value}'
         else:
-            return f"{prop_name} >= '{prop_value}'"
+            return f'"{prop_name}" >= \'{prop_value}\''
     elif operator == "in":
         if all(isinstance(v, (int, float)) for v in prop_value):
             values = ", ".join([str(v) for v in prop_value])
         else:
             values = ", ".join([f"'{v}'" for v in prop_value])
-        return f"{prop_name} IN ({values})"
+        return f'"{prop_name}" IN ({values})'
     elif operator == "contains":
-        return f"{prop_name} CONTAINS '{prop_value}'"
+        return f'"{prop_name}" CONTAINS \'{prop_value}\''
     elif operator == "not_contains":
-        return f"{prop_name} NOT CONTAINS '{prop_value}'"
+        return f'"{prop_name}" NOT CONTAINS \'{prop_value}\''
     return ""
 
 def get_interval_start(timestamp, reference_time, interval_unit, interval_value=1):
@@ -236,6 +245,10 @@ def get_interval_start(timestamp, reference_time, interval_unit, interval_value=
 def aggregate_data(data, interval_value, interval_unit, stat, attribute, group_by):
     df = pd.DataFrame(data)
     df['timestamp'] = pd.to_datetime(df['timestamp'])
+
+    # Convert DECIMAL values to float for pandas processing
+    if attribute in df.columns:
+        df[attribute] = pd.to_numeric(df[attribute], errors='coerce')
 
     # If group_by is not in the DataFrame, raise an error
     if group_by not in df.columns:

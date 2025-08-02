@@ -16,7 +16,7 @@ session = get_cassandra_session()
 
 PYTHON_TO_CASSANDRA_TYPES = {
     int: 'int',
-    float: 'float',
+    float: 'decimal',  # Changed from 'float' to 'decimal' for exact precision
     str: 'text',
     bool: 'boolean'
 }
@@ -30,11 +30,11 @@ def flatten_object(obj: dict, parent_key: str = '', sep: str = '$', return_value
     simple_types = (int, float, str, bool)  # Define the simple types
 
     for k, v in obj.items():
-        # Check if key contains invalid characters
-        if contains_special_characters(k, allow_spaces=False, allow_underscores=True):
+        # Check if key contains dollar sign (reserved for flattening)
+        if '$' in k:
             raise HTTPException(
                 status_code=400, 
-                detail=f"Key '{k}' contains special characters. Only letters, numbers, and underscores are allowed."
+                detail=f"Key '{k}' contains the dollar sign ($) which is reserved for flattening. Please use a different character."
             )
         new_key = f"{parent_key}{sep}{k}" if parent_key else k
         
@@ -175,8 +175,7 @@ async def create_cassandra_table(organization_name: str, project_name: str, data
                 detail="The provided schema contains lists with inconsistent types."
             )
     flattened_schema = flatten_object(data.collection_schema)
-    if not any(key.lower() == 'timestamp' for key in flattened_schema):
-        flattened_schema['timestamp'] = 'TIMESTAMP'
+    flattened_schema['timestamp'] = 'TIMESTAMP'
     flattened_schema['day'] = 'DATE'
     # Check for key column, if not present add it
     has_key = any(key.lower() == 'key' for key in flattened_schema)
@@ -257,9 +256,20 @@ async def insert_data_into_table(
     for record in records:
         flattened_record = flatten_object(record, return_value=True)
         
-        # Ensure 'timestamp' is in the record (set it to the current time if not present)
+        # Ensure 'timestamp' is in the record and convert to datetime object (schema expects TIMESTAMP)
         if not any(key.lower() == 'timestamp' for key in flattened_record):
-            flattened_record['timestamp'] = datetime.utcnow()
+            flattened_record['timestamp'] = datetime.datetime.utcnow()
+        elif isinstance(flattened_record['timestamp'], str):
+            try:
+                # Parse string to datetime object (schema expects TIMESTAMP)
+                flattened_record['timestamp'] = datetime.datetime.fromisoformat(flattened_record['timestamp'].replace('Z', '+00:00'))
+            except ValueError:
+                flattened_record['timestamp'] = datetime.datetime.utcnow()
+        elif not isinstance(flattened_record['timestamp'], datetime.datetime):
+            # If it's not a datetime object, use current time
+            flattened_record['timestamp'] = datetime.datetime.utcnow()
+        
+        # Extract day field as date object (schema expects DATE type)
         flattened_record['day'] = flattened_record['timestamp'].date()
         # Extract the column names and values for insertion
         column_names = ", ".join([f'"{key}"' for key in flattened_record.keys()])
@@ -294,12 +304,25 @@ def unflatten_data(flattened_data: dict, sep: str = '$') -> dict:
     """
     Reconstruct a nested data structure from flattened keys.
     Similar to unflatten_schema but handles actual data values.
+    Also handles data type conversions for better API responses.
     """
     result = {}
     for key, value in flattened_data.items():
-        # Skip system columns like day and timestamp if desired
-        if key in ['day', 'timestamp']:
+        # Handle special data type conversions
+        if key == 'day' and isinstance(value, dict) and 'days_from_epoch' in value:
+            # Convert Cassandra DATE format back to string
+            from datetime import date, timedelta
+            epoch_date = date(1970, 1, 1)
+            actual_date = epoch_date + timedelta(days=value['days_from_epoch'])
+            result[key] = actual_date.strftime('%Y-%m-%d')
+            continue
+        elif key == 'timestamp':
+            # Keep timestamp as is
             result[key] = value
+            continue
+        elif hasattr(value, '__class__') and 'Decimal' in value.__class__.__name__:
+            # Convert DECIMAL values to float for better JSON serialization
+            result[key] = float(value)
             continue
             
         parts = key.split(sep)
@@ -308,5 +331,12 @@ def unflatten_data(flattened_data: dict, sep: str = '$') -> dict:
             if part not in d:
                 d[part] = {}
             d = d[part]
-        d[parts[-1]] = value
+        
+        # Apply same type conversions for nested values
+        final_value = value
+        if hasattr(value, '__class__') and 'Decimal' in value.__class__.__name__:
+            # Convert DECIMAL values to float for nested values too
+            final_value = float(value)
+            
+        d[parts[-1]] = final_value
     return result

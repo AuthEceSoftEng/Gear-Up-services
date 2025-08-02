@@ -105,7 +105,12 @@ async def get_data_from_collection(
             )
     
     # Build query
-    select_clause = ', '.join(attributes) if attributes else '*'
+    if attributes:
+        # Quote each attribute name to handle special characters
+        quoted_attributes = [f'"{attr}"' for attr in attributes]
+        select_clause = ', '.join(quoted_attributes)
+    else:
+        select_clause = '*'
     query = f"SELECT {select_clause} FROM {keyspace_name}.{table_name}"
     
     # Handle filters
@@ -147,13 +152,39 @@ async def get_data_from_collection(
     # Execute query
     try:
         results = session.execute(query)
-        results_list = [dict(row._asdict()) for row in results]
+        # Instead of using _asdict() which converts column names to Python identifiers,
+        # manually construct the dictionary using the original column names from the schema
+        results_list = []
+        for row in results:
+            row_dict = {}
+            for i, column_name in enumerate(row._fields):
+                # Find the original column name from schema that matches this Python identifier
+                original_name = column_name
+                for schema_col in schema.keys():
+                    # Convert schema column name to Python identifier format for comparison
+                    # Replace all special characters with underscores
+                    python_identifier = (schema_col
+                                       .replace('-', '_')
+                                       .replace('@', '_')
+                                       .replace('%', '')  # % gets completely removed, not replaced with _
+                                       .replace('.', '_')
+                                       .replace('$', '_'))
+                    if python_identifier == column_name:
+                        original_name = schema_col
+                        break
+                # Convert DECIMAL values to float for better JSON serialization
+                value = row[i]
+                if hasattr(value, '__class__') and 'Decimal' in value.__class__.__name__:
+                    value = float(value)
+                row_dict[original_name] = value
+            results_list.append(row_dict)
         
         # Transform results if nested=True
         if nested:
-            # Replace underscores with $ in column names for proper unflattening
+            # For proper unflattening, we need to pass the raw keys as they are
+            # since they were already flattened with $ separator during storage
             results_list = [
-                unflatten_data({k.replace('_', '$'): v for k, v in item.items()}) 
+                unflatten_data(item) 
                 for item in results_list
             ]
     except Exception as e:

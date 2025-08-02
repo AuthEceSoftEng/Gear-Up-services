@@ -22,8 +22,9 @@ from utilities.project_utils import get_project_by_id
 docker_client = docker.from_env()
 
 async def create_collection_service(organization_id: uuid.UUID, project_id: uuid.UUID, data: CollectionCreateRequest):
-    if contains_special_characters(data.name,allow_spaces=False, allow_underscores=True):
-        raise HTTPException(status_code=400, detail="Invalid name format. Names can only contain latin letters and numbers.")
+    # For collection names, keep strict validation (no special characters except underscore)
+    if contains_special_characters(data.name, allow_spaces=False, allow_underscores=True, allow_special_chars=False):
+        raise HTTPException(status_code=400, detail="Invalid collection name format. Collection names can only contain latin letters, numbers, and underscores.")
     if await fetch_collection_by_name(organization_id, project_id, data.name):
         raise HTTPException(status_code=409, detail="Collection already exists")
     organization_name = get_organization_by_id(organization_id).organization_name
@@ -33,15 +34,15 @@ async def create_collection_service(organization_id: uuid.UUID, project_id: uuid
     try:
         container_name = f"{organization_name}_{project_name}_{data.name}_consumer"
         docker_client.containers.run(
-            "kafka-cassandra-consumer",  # Replace with your actual image name
+            "kafka-to-cassandra",  # Updated to use the new image name
             name=container_name,
             environment={
                 "KAFKA_BOOTSTRAP_SERVERS": settings.kafka_brokers,
                 "CASSANDRA_CONTACT_POINTS": settings.cassandra_contact_points,
                 "CASSANDRA_PORT": settings.cassandra_port,
-                "COLLECTION_NAME": data.name,
-                "PROJECT_NAME": project_name,
-                "ORGANIZATION_NAME": organization_name
+                "COLLECTION_NAME": data.name,  # Just the collection name: test214
+                "PROJECT_NAME": project_name,  # Just the project name: test_special
+                "ORGANIZATION_NAME": organization_name  # Just the organization name: test_nostradamus
             },
             detach=True,
             restart_policy={"Name": "always"}

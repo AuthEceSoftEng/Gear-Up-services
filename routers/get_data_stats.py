@@ -59,16 +59,17 @@ async def get_collection_statistics(
 
     # Validate attribute
     if attribute not in schema:
-        raise HTTPException(status_code=422, detail=f"Attribute {attribute} does not exist in the collection schema.")
+        raise HTTPException(status_code=422, detail=f"Attribute '{attribute}' does not exist in the collection schema.")
     
+    # Validate group_by if provided
     if group_by and group_by not in schema:
-        raise HTTPException(status_code=422, detail=f"Group by field {group_by} does not exist in the collection schema.")
-
+        raise HTTPException(status_code=422, detail=f"Group by field '{group_by}' does not exist in the collection schema.")
+    
     # Default group_by to 'key' if not provided
-    group_by = group_by or 'key'
+    final_group_by = group_by or 'key'
 
-    # Build the SELECT statement
-    query = f"SELECT {group_by}, timestamp, {attribute} FROM {keyspace_name}.{table_name}"
+    # Build the SELECT statement with quoted column names
+    query = f'SELECT "{final_group_by}", timestamp, "{attribute}" FROM {keyspace_name}.{table_name}'
 
     # Add filters to the query
     conditions = []
@@ -99,7 +100,31 @@ async def get_collection_statistics(
     # Execute the query and fetch data
     try:
         results = session.execute(query)
-        results_list = [dict(row._asdict()) for row in results]
+        # Instead of using _asdict() which converts column names to Python identifiers,
+        # manually construct the dictionary using the original column names from the schema
+        results_list = []
+        for row in results:
+            row_dict = {}
+            for i, column_name in enumerate(row._fields):
+                # Find the original column name from schema that matches this Python identifier
+                original_name = column_name
+                for schema_col in schema.keys():
+                    # Convert schema column name to Python identifier format for comparison
+                    python_identifier = (schema_col
+                                       .replace('-', '_')
+                                       .replace('@', '_')
+                                       .replace('%', '')  # % gets completely removed, not replaced with _
+                                       .replace('.', '_')
+                                       .replace('$', '_'))
+                    if python_identifier == column_name:
+                        original_name = schema_col
+                        break
+                # Convert DECIMAL values to float for proper processing
+                value = row[i]
+                if hasattr(value, '__class__') and 'Decimal' in value.__class__.__name__:
+                    value = float(value)
+                row_dict[original_name] = value
+            results_list.append(row_dict)
 
         # Group and aggregate data based on the specified interval
         if interval:
@@ -107,7 +132,7 @@ async def get_collection_statistics(
             every_n = int(every_n)
             if units not in ["minutes", "hours", "days", "weeks", "months"]:
                 raise HTTPException(status_code=422, detail=f"The unit for the interval isn't supported")
-            aggregated_data = aggregate_data(results_list, every_n, units, stat, attribute, group_by)
+            aggregated_data = aggregate_data(results_list, every_n, units, stat, attribute, final_group_by)
         else:
             aggregated_data = results_list
 

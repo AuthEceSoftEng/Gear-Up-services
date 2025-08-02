@@ -18,7 +18,8 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 async def create_user_service(organization_id: uuid.UUID, user_data: UserRequest):
-    if contains_special_characters(user_data.username, allow_spaces=False, allow_underscores=True):
+    # For usernames, keep strict validation (no special characters except underscore)
+    if contains_special_characters(user_data.username, allow_spaces=False, allow_underscores=True, allow_special_chars=False):
         raise HTTPException(status_code=400, detail="Invalid username format. Usernames can only contain latin letters, numbers, and underscores.")
     existing_user = get_user_by_username(user_data.username)
     if existing_user:
