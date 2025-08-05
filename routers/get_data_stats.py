@@ -22,14 +22,15 @@ TAG = "Get Data Statistics"
 async def get_collection_statistics(
     project_id: uuid.UUID,
     collection_id: uuid.UUID,
-    attribute: str,
-    stat: str = Query("avg", enum=["avg", "max", "min", "sum", "count"], description="Statistical operation to perform"),
+    attribute: str = Query(None, description="Attribute to perform statistics on"),
+    stat: str = Query("avg", enum=["avg", "max", "min", "sum", "count", "distinct"], description="Statistical operation to perform"),
     interval: str = "every_2_days",
     start_time: str = Query(None, description="Start time in format YYYY-MM-DDTHH:MM:SSZ"),
     end_time: str = Query(None, description="End time in format YYYY-MM-DDTHH:MM:SSZ"),
     filters: Optional[str] = Query(None),
     order: Optional[str] = Query(None, enum=["asc", "desc"]),
-    group_by: Optional[str] = Query(None)
+    group_by: Optional[str] = Query(None),
+    limit: Optional[int] = Query(None, description="Maximum number of results to return")
 ):
     organization_id = get_organization_id()
     # Get names from IDs
@@ -37,6 +38,128 @@ async def get_collection_statistics(
     organization_name = organization.organization_name
     project_name = get_project_by_id(project_id, organization_id).project_name
     collection_name = get_collection_by_id(collection_id, project_id, organization_id).collection_name
+
+    # For the actual query, use proper quoting for case sensitivity
+    keyspace_name = f'"{organization_name}"'
+    table_name = f'"{project_name}_{collection_name}"'
+
+    # Handle distinct operation differently
+    if stat == "distinct":
+        if not attribute:
+            raise HTTPException(status_code=422, detail="attribute is required when stat=distinct")
+            
+        try:
+            # For distinct operations, we don't use intervals - return distinct values directly
+            # Use a more efficient approach with LIMIT at database level
+            
+            query = f'SELECT "{attribute}" FROM {keyspace_name}.{table_name}'
+            
+            conditions = []
+            params = []
+            
+            # Add other filters if provided
+            if filters:
+                filters_list = json.loads(filters)
+                for f in filters_list:
+                    if f['operator'] == "or":
+                        or_conditions = []
+                        for operand in f["operands"]:
+                            filter_condition = generate_filter_condition(operand["property_name"], operand["operator"], operand["property_value"])
+                            if filter_condition:
+                                or_conditions.append(filter_condition)
+                        if or_conditions:
+                            conditions.append(f"({' OR '.join(or_conditions)})")
+                    else:
+                        filter_condition = generate_filter_condition(f['property_name'], f['operator'], f['property_value'])
+                        if filter_condition:
+                            conditions.append(filter_condition)
+            
+            # Add time conditions
+            if start_time and end_time:
+                conditions.append(f'"timestamp" >= \'{start_time}\' AND "timestamp" <= \'{end_time}\'')
+            elif start_time:
+                conditions.append(f'"timestamp" >= \'{start_time}\'')
+            elif end_time:
+                conditions.append(f'"timestamp" <= \'{end_time}\'')
+            
+            if conditions:
+                query += " WHERE " + " AND ".join(conditions)
+            
+            # Add a reasonable limit to prevent loading too much data
+            db_limit = limit * 10 if limit else 10000  # Get more than needed to account for duplicates
+            query += f" LIMIT {db_limit}"
+            query += " ALLOW FILTERING"
+            
+            # Execute query and get values
+            results = session.execute(query, params)
+            
+            # Extract values and remove duplicates while preserving order
+            seen = set()
+            distinct_values = []
+            value_counts = {}
+            
+            for row in results:
+                # Handle column name conversion (same as in other parts of the code)
+                column_name = attribute.replace('-', '_').replace('@', '_').replace('%', '').replace('.', '_').replace('/', '_').replace(':', '_').replace(' ', '_').replace('$', '_')
+                value = getattr(row, column_name)
+                
+                # Convert DECIMAL values to float for better JSON serialization
+                if hasattr(value, '__class__') and 'Decimal' in value.__class__.__name__:
+                    value = float(value)
+                
+                # Convert to string for comparison (handles None values too)
+                value_str = str(value) if value is not None else "null"
+                
+                if value_str not in seen:
+                    seen.add(value_str)
+                    distinct_values.append(value)
+                    value_counts[value_str] = 1
+                else:
+                    value_counts[value_str] += 1
+                
+                # Apply limit during processing for efficiency
+                if limit and len(distinct_values) >= limit:
+                    break
+            
+            # Build response with statistics for each distinct value
+            distinct_stats = []
+            for value in distinct_values:
+                value_str = str(value) if value is not None else "null"
+                distinct_stats.append({
+                    "value": value,
+                    "count": value_counts[value_str]
+                })
+            
+            # Sort if requested
+            if order:
+                distinct_stats.sort(
+                    key=lambda x: x["value"] if x["value"] is not None else "",
+                    reverse=(order == "desc")
+                )
+            
+            return {
+                "collection_name": collection_name,
+                "stat": "distinct",
+                "attribute": attribute,
+                "total_distinct_values": len(distinct_stats),
+                "distinct_values": distinct_stats
+            }
+            
+        except Exception as e:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to retrieve distinct values: {str(e)}"
+            )
+
+    # For regular statistics, attribute is required
+    if not attribute:
+        raise HTTPException(status_code=422, detail="Attribute is required for non-distinct statistics")
+
+    # Get schema information
+
+    # For regular statistics, attribute is required
+    if not attribute:
+        raise HTTPException(status_code=422, detail="Attribute is required for non-distinct statistics")
 
     # Get schema information
     schema_query = """
@@ -79,10 +202,15 @@ async def get_collection_statistics(
             if f['operator'] == "or":
                 or_conditions = []
                 for operand in f["operands"]:
-                    or_conditions.append(generate_filter_condition(operand["property_name"], operand["operator"], operand["property_value"]))
-                conditions.append(f"({' OR '.join(or_conditions)})")
+                    filter_condition = generate_filter_condition(operand["property_name"], operand["operator"], operand["property_value"])
+                    if filter_condition:
+                        or_conditions.append(filter_condition)
+                if or_conditions:
+                    conditions.append(f"({' OR '.join(or_conditions)})")
             else:
-                conditions.append(generate_filter_condition(f['property_name'], f['operator'], f['property_value']))
+                filter_condition = generate_filter_condition(f['property_name'], f['operator'], f['property_value'])
+                if filter_condition:
+                    conditions.append(filter_condition)
 
     # Add WHERE conditions if there are any
     if conditions:

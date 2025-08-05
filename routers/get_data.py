@@ -48,7 +48,8 @@ async def get_data_from_collection(
     attributes: List[str] = Query(None),
     filters: Optional[str] = Query(None),
     order_by: Optional[str] = Query(None),
-    nested: bool = Query(True)  # Add parameter to control nested output
+    nested: bool = Query(True),  # Add parameter to control nested output
+    limit: Optional[int] = Query(None, description="Maximum number of records to return")
 ):
     organization_id = get_organization_id()
     # Get names from IDs
@@ -122,22 +123,26 @@ async def get_data_from_collection(
                 if f['operator'].lower() == "or":
                     or_conditions = []
                     for operand in f["operands"]:
-                        or_conditions.append(
-                            generate_filter_condition(
-                                operand["property_name"], 
-                                operand["operator"], 
-                                operand["property_value"]
-                            )
+                        filter_condition = generate_filter_condition(
+                            operand["property_name"], 
+                            operand["operator"], 
+                            operand["property_value"]
                         )
-                    conditions.append(f"({' OR '.join(or_conditions)})")
+                        # Only add non-empty filter conditions
+                        if filter_condition:
+                            or_conditions.append(filter_condition)
+                    # Only add OR clause if there are valid conditions
+                    if or_conditions:
+                        conditions.append(f"({' OR '.join(or_conditions)})")
                 else:
-                    conditions.append(
-                        generate_filter_condition(
-                            f['property_name'], 
-                            f['operator'], 
-                            f['property_value']
-                        )
+                    filter_condition = generate_filter_condition(
+                        f['property_name'], 
+                        f['operator'], 
+                        f['property_value']
                     )
+                    # Only add non-empty filter conditions
+                    if filter_condition:
+                        conditions.append(filter_condition)
         except json.JSONDecodeError:
             raise HTTPException(
                 status_code=422, 
@@ -147,14 +152,17 @@ async def get_data_from_collection(
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
     
+    # Add pagination support
+    if limit:
+        query += f" LIMIT {limit}"
+    
     query += " ALLOW FILTERING"
     
     # Execute query
     try:
         results = session.execute(query)
-        # Instead of using _asdict() which converts column names to Python identifiers,
-        # manually construct the dictionary using the original column names from the schema
-        results_list = []
+        # Convert results to list
+        all_results = []
         for row in results:
             row_dict = {}
             for i, column_name in enumerate(row._fields):
@@ -180,7 +188,10 @@ async def get_data_from_collection(
                 if hasattr(value, '__class__') and 'Decimal' in value.__class__.__name__:
                     value = float(value)
                 row_dict[original_name] = value
-            results_list.append(row_dict)
+            all_results.append(row_dict)
+        
+        # Simply use all results without pagination
+        results_list = all_results
         
         # Transform results if nested=True
         if nested:
@@ -215,4 +226,10 @@ async def get_data_from_collection(
                 detail="Invalid order_by format"
             )
     
-    return results_list
+    # Prepare response without pagination metadata
+    response = {
+        "data": results_list,
+        "total_count": len(results_list)
+    }
+    
+    return response

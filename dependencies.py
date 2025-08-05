@@ -167,22 +167,22 @@ def generate_filter_condition(prop_name, operator, prop_value):
             return f'"{prop_name}" != {prop_value}'
         else:
             return f'"{prop_name}" != \'{prop_value}\''
-    elif operator == "lt":
+    elif operator == "lt" or operator == "less":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" < {prop_value}'
         else:
             return f'"{prop_name}" < \'{prop_value}\''
-    elif operator == "lte":
+    elif operator == "lte" or operator == "le":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" <= {prop_value}'
         else:
             return f'"{prop_name}" <= \'{prop_value}\''
-    elif operator == "gt":
+    elif operator == "gt" or operator == "greater":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" > {prop_value}'
         else:
             return f'"{prop_name}" > \'{prop_value}\''
-    elif operator == "gte":
+    elif operator == "gte" or operator == "ge":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" >= {prop_value}'
         else:
@@ -273,6 +273,12 @@ def aggregate_data(data, interval_value, interval_unit, stat, attribute, group_b
         grouped = df.groupby([group_by, 'interval_start']).agg({attribute: 'sum'}).reset_index()
     elif stat == 'count':
         grouped = df.groupby([group_by, 'interval_start']).agg({attribute: 'count'}).reset_index()
+    elif stat == 'distinct':
+        # For distinct operations, we shouldn't reach this point as they're handled separately
+        # But if we do, just return the distinct values per group and interval
+        grouped = df.groupby([group_by, 'interval_start'])[attribute].nunique().reset_index()
+        grouped.rename(columns={attribute: f"distinct_{attribute}"}, inplace=True)
+        return grouped.to_dict(orient='records')
     else:
         raise ValueError(f"Unsupported statistical operation: {stat}")
 

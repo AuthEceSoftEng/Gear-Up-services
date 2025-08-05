@@ -1,6 +1,6 @@
 
 from fastapi import FastAPI
-from routers import  auth, organization, users, project, project_keys, collections, send_data, get_data, get_data_stats, get_live_data, live_aggregations
+from routers import  auth, organization, users, project, project_keys, collections, send_data, get_data, get_data_stats, get_live_data, live_aggregations, delete_data
 from config import settings
 app = FastAPI(
     title=settings.app_name,
@@ -16,4 +16,5 @@ app.include_router(project_keys.router, prefix="/api/v1")
 app.include_router(collections.router, prefix="/api/v1")
 app.include_router(send_data.router, prefix="/api/v1")
 app.include_router(get_data.router, prefix="/api/v1")
+app.include_router(delete_data.router, prefix="/api/v1")
 app.include_router(get_data_stats.router, prefix="/api/v1")
