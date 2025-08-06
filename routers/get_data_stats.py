@@ -49,10 +49,10 @@ async def get_collection_statistics(
             raise HTTPException(status_code=422, detail="attribute is required when stat=distinct")
             
         try:
-            # For distinct operations, we don't use intervals - return distinct values directly
-            # Use a more efficient approach with LIMIT at database level
+            # For distinct operations, we return distinct values with min/max timestamps per key
+            # Get key, attribute, and timestamp for grouping and analysis
             
-            query = f'SELECT "{attribute}" FROM {keyspace_name}.{table_name}'
+            query = f'SELECT "key", "{attribute}", "timestamp" FROM {keyspace_name}.{table_name}'
             
             conditions = []
             params = []
@@ -85,23 +85,22 @@ async def get_collection_statistics(
             if conditions:
                 query += " WHERE " + " AND ".join(conditions)
             
-            # Add a reasonable limit to prevent loading too much data
-            db_limit = limit * 10 if limit else 10000  # Get more than needed to account for duplicates
-            query += f" LIMIT {db_limit}"
+            # Don't use LIMIT for distinct operations to ensure we get all data
+            # We need to process all records to find accurate distinct values per key
             query += " ALLOW FILTERING"
             
             # Execute query and get values
             results = session.execute(query, params)
             
-            # Extract values and remove duplicates while preserving order
-            seen = set()
-            distinct_values = []
-            value_counts = {}
+            # Group data by key and track distinct values with timestamps
+            key_data = {}
             
             for row in results:
-                # Handle column name conversion (same as in other parts of the code)
+                # Handle column name conversion
                 column_name = attribute.replace('-', '_').replace('@', '_').replace('%', '').replace('.', '_').replace('/', '_').replace(':', '_').replace(' ', '_').replace('$', '_')
                 value = getattr(row, column_name)
+                key = row.key
+                timestamp = row.timestamp
                 
                 # Convert DECIMAL values to float for better JSON serialization
                 if hasattr(value, '__class__') and 'Decimal' in value.__class__.__name__:
@@ -110,30 +109,46 @@ async def get_collection_statistics(
                 # Convert to string for comparison (handles None values too)
                 value_str = str(value) if value is not None else "null"
                 
-                if value_str not in seen:
-                    seen.add(value_str)
-                    distinct_values.append(value)
-                    value_counts[value_str] = 1
-                else:
-                    value_counts[value_str] += 1
+                # Initialize key data if not exists
+                if key not in key_data:
+                    key_data[key] = {
+                        "distinct_values": {},
+                        "timestamps": [],
+                        "min_timestamp": timestamp,
+                        "max_timestamp": timestamp
+                    }
                 
-                # Apply limit during processing for efficiency
-                if limit and len(distinct_values) >= limit:
-                    break
+                # Track distinct values and their counts
+                if value_str not in key_data[key]["distinct_values"]:
+                    key_data[key]["distinct_values"][value_str] = {
+                        "value": value,
+                        "count": 1
+                    }
+                else:
+                    key_data[key]["distinct_values"][value_str]["count"] += 1
+                
+                # Update min/max timestamps for this key
+                if timestamp < key_data[key]["min_timestamp"]:
+                    key_data[key]["min_timestamp"] = timestamp
+                if timestamp > key_data[key]["max_timestamp"]:
+                    key_data[key]["max_timestamp"] = timestamp
+                
+                key_data[key]["timestamps"].append(timestamp)
             
-            # Build response with statistics for each distinct value
-            distinct_stats = []
-            for value in distinct_values:
-                value_str = str(value) if value is not None else "null"
-                distinct_stats.append({
-                    "value": value,
-                    "count": value_counts[value_str]
+            # Build response with statistics for each key
+            key_stats = []
+            for key, data in key_data.items():
+                key_stats.append({
+                    "key": key,
+                    "min_timestamp": data["min_timestamp"].isoformat(),
+                    "max_timestamp": data["max_timestamp"].isoformat(),
+                    "total_records": len(data["timestamps"])
                 })
             
-            # Sort if requested
+            # Sort keys if needed
             if order:
-                distinct_stats.sort(
-                    key=lambda x: x["value"] if x["value"] is not None else "",
+                key_stats.sort(
+                    key=lambda x: x["key"],
                     reverse=(order == "desc")
                 )
             
@@ -141,8 +156,8 @@ async def get_collection_statistics(
                 "collection_name": collection_name,
                 "stat": "distinct",
                 "attribute": attribute,
-                "total_distinct_values": len(distinct_stats),
-                "distinct_values": distinct_stats
+                "total_keys": len(key_stats),
+                "key_statistics": key_stats
             }
             
         except Exception as e:
