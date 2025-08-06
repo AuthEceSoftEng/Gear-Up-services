@@ -152,10 +152,6 @@ async def get_data_from_collection(
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
     
-    # Add pagination support
-    if limit:
-        query += f" LIMIT {limit}"
-    
     query += " ALLOW FILTERING"
     
     # Execute query
@@ -190,8 +186,30 @@ async def get_data_from_collection(
                 row_dict[original_name] = value
             all_results.append(row_dict)
         
-        # Simply use all results without pagination
-        results_list = all_results
+        # Handle ordering in Python BEFORE applying limit
+        if order_by:
+            try:
+                order_by_dict = json.loads(order_by)
+                if order_by_dict['field'] not in schema:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Order field '{order_by_dict['field']}' not in schema"
+                    )
+                all_results.sort(
+                    key=lambda x: x.get(order_by_dict['field']) if x.get(order_by_dict['field']) is not None else "",
+                    reverse=(order_by_dict['order'].lower() == "desc")
+                )
+            except json.JSONDecodeError:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Invalid order_by format"
+                )
+        
+        # Apply limit AFTER sorting to get the correct subset
+        if limit:
+            results_list = all_results[:limit]
+        else:
+            results_list = all_results
         
         # Transform results if nested=True
         if nested:
@@ -206,25 +224,6 @@ async def get_data_from_collection(
             status_code=500,
             detail=f"Database query failed: {str(e)}"
         )
-    
-    # Handle ordering
-    if order_by:
-        try:
-            order_by_dict = json.loads(order_by)
-            if order_by_dict['field'] not in schema:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Order field '{order_by_dict['field']}' not in schema"
-                )
-            results_list.sort(
-                key=lambda x: x.get(order_by_dict['field']),
-                reverse=(order_by_dict['order'].lower() == "desc")
-            )
-        except json.JSONDecodeError:
-            raise HTTPException(
-                status_code=422,
-                detail="Invalid order_by format"
-            )
     
     # Prepare response without pagination metadata
     response = {
