@@ -280,7 +280,7 @@ def get_interval_start(
             hour=0, minute=0, second=0, microsecond=0)
         days_offset = (timestamp - start_date).days % interval_value
         interval_start = start_date + \
-            timedelta(days=((timestamp - start_date).days - days_offset))
+            timedelta(days=(timestamp - start_date).days - days_offset)
         return interval_start
 
     elif interval_unit.lower() in ['weeks', 'week']:
@@ -315,8 +315,7 @@ def get_interval_start(
             second=0,
             microsecond=0)
 
-    else:
-        raise ValueError(f"Unsupported interval unit: {interval_unit}")
+    raise ValueError(f"Unsupported interval unit: {interval_unit}")
 
 # Modify the aggregate_data function to support intervals consistently
 # aligned with reference time

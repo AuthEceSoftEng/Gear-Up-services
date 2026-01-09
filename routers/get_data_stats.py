@@ -382,8 +382,7 @@ async def get_collection_statistics(
 
     if order:
         aggregated_data.sort(
-            key=lambda x: x.get(
-                f"{stat}_{attribute}"), reverse=(
-                order == "desc"))
+            key=lambda x: x.get(f"{stat}_{attribute}"), reverse= order == "desc"
+        )
 
     return aggregated_data
