@@ -1,6 +1,7 @@
-from pydantic import BaseModel
-from typing import List, Optional
 import uuid
+from typing import List, Optional
+
+from pydantic import BaseModel
 
 
 class ProjectCreateRequest(BaseModel):
@@ -22,4 +23,3 @@ class ProjectResponse(BaseModel):
     description: Optional[str]
     tags: List[str]
     creation_date: str
-

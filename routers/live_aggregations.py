@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Body
-from typing import Optional
-import uuid
 import os
+import uuid
+from typing import Optional
+
+from fastapi import APIRouter, Body, Depends, HTTPException
 from config import settings
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
@@ -13,14 +14,19 @@ from utilities.flink_utilities import (
 )
 from dependencies import check_organization_exists, verify_api_key_access, check_project_exists, verify_master_access
 
-router = APIRouter(dependencies=[Depends(check_organization_exists), Depends(check_project_exists)])
+router = APIRouter(
+    dependencies=[
+        Depends(check_organization_exists),
+        Depends(check_project_exists)])
 TAG = "Live Aggregations"
+
 
 @router.post(
     "/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/live-aggregation",
     tags=[TAG],
-    dependencies=[Depends(check_collection_exists), Depends(verify_master_access)]
-)
+    dependencies=[
+        Depends(check_collection_exists),
+        Depends(verify_master_access)])
 async def create_live_aggregation(
     organization_id: uuid.UUID,
     project_id: uuid.UUID,
@@ -38,7 +44,8 @@ async def create_live_aggregation(
         # Get names from IDs
         organization = get_organization_by_id(organization_id)
         organization_name = organization.organization_name
-        project_name = get_project_by_id(project_id, organization_id).project_name
+        project_name = get_project_by_id(
+            project_id, organization_id).project_name
         collection_name = get_collection_by_id(
             collection_id, project_id, organization_id
         ).collection_name
@@ -46,16 +53,14 @@ async def create_live_aggregation(
         # Define topics
         topic_name = f"{organization_name}.{project_name}.{collection_name}"
         sink_topic = (
-            f"{organization_name}.{project_name}.{collection_name}.{interval}.{stat}.{attribute}"
-        )
+            f"{organization_name}.{project_name}.{collection_name}.{interval}.{stat}.{attribute}")
 
         # Parse and validate interval
         interval_parts = interval.split('_')
         if len(interval_parts) != 3 or interval_parts[0] != "every":
             raise HTTPException(
-                status_code=400, 
-                detail="Invalid interval format. Expected format: 'every_n_units'"
-            )
+                status_code=400,
+                detail="Invalid interval format. Expected format: 'every_n_units'")
 
         every_n = int(interval_parts[1])
         units = interval_parts[2]
@@ -63,14 +68,12 @@ async def create_live_aggregation(
         # Validate sliding factor
         if interval_type == "sliding" and not sliding_factor:
             raise HTTPException(
-                status_code=400, 
-                detail="Sliding factor is required when interval_type is sliding."
-            )
+                status_code=400,
+                detail="Sliding factor is required when interval_type is sliding.")
 
         # Generate and deploy Flink script
         script_file_path = (
-            f"{organization_name}.{project_name}.{collection_name}_live_aggregation.py"
-        )
+            f"{organization_name}.{project_name}.{collection_name}_live_aggregation.py")
         try:
             script_content = generate_flink_script(
                 project_name=project_name,
@@ -89,7 +92,7 @@ async def create_live_aggregation(
                 script_file.write(script_content)
 
             exec_log = deploy_flink_script(script_file_path)
-            
+
             return {
                 "status": "success",
                 "log": exec_log.output.decode('utf-8')

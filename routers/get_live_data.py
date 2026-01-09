@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
 import uuid
+
 import docker
+from fastapi import APIRouter, Depends, HTTPException
 from config import settings
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
@@ -16,9 +17,13 @@ router = APIRouter(
 )
 TAG = "Get Collection Live Data"
 
-@router.post("/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/live_data", 
-            tags=[TAG],
-            dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)])
+
+@router.post(
+    "/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/live_data",
+    tags=[TAG],
+    dependencies=[
+        Depends(check_collection_exists),
+        Depends(verify_endpoint_access)])
 async def start_live_data_consumer(
     organization_id: uuid.UUID,
     project_id: uuid.UUID,
@@ -29,15 +34,15 @@ async def start_live_data_consumer(
         # Get names from IDs
         organization = get_organization_by_id(organization_id)
         organization_name = organization.organization_name
-        project_name = get_project_by_id(project_id, organization_id).project_name
+        project_name = get_project_by_id(
+            project_id, organization_id).project_name
         collection_name = get_collection_by_id(
             collection_id, project_id, organization_id
         ).collection_name
 
         # Create container name and topic name
         container_name = (
-            f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer"
-        )
+            f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer")
 
         # Initialize Docker client
         docker_client = docker.from_env()
@@ -49,31 +54,32 @@ async def start_live_data_consumer(
             environment={
                 "KAFKA_BOOTSTRAP_SERVERS": settings.kafka_brokers,
                 "CASSANDRA_CONTACT_POINTS": settings.cassandra_contact_points,
-                "CASSANDRA_PORT": str(settings.cassandra_port),
+                "CASSANDRA_PORT": str(
+                    settings.cassandra_port),
                 "COLLECTION_NAME": collection_name,
                 "PROJECT_NAME": project_name,
                 "ORGANIZATION_NAME": organization_name,
-                "GROUP_ID": f"{collection_name}.{project_name}_{api_key}_live_group"
-            },
+                "GROUP_ID": f"{collection_name}.{project_name}_{api_key}_live_group"},
             detach=True,
-            restart_policy={"Name": "always"}
-        )
+            restart_policy={
+                "Name": "always"})
 
     except Exception as e:
         raise HTTPException(
-            status_code=500, 
+            status_code=500,
             detail=f"Failed to start consumer container: {str(e)}"
         )
 
     return {
-        "message": f"Consumer container started for collection '{collection_id}'."
-    }
+        "message": f"Consumer container started for collection '{collection_id}'."}
+
 
 @router.delete(
     "/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/live_data",
     tags=[TAG],
-    dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)]
-)
+    dependencies=[
+        Depends(check_collection_exists),
+        Depends(verify_endpoint_access)])
 async def stop_live_data_consumer(
     organization_id: uuid.UUID,
     project_id: uuid.UUID,
@@ -84,15 +90,15 @@ async def stop_live_data_consumer(
         # Get names from IDs
         organization = get_organization_by_id(organization_id)
         organization_name = organization.organization_name
-        project_name = get_project_by_id(project_id, organization_id).project_name
+        project_name = get_project_by_id(
+            project_id, organization_id).project_name
         collection_name = get_collection_by_id(
             collection_id, project_id, organization_id
         ).collection_name
 
         # Create container name
         container_name = (
-            f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer"
-        )
+            f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer")
 
         # Initialize Docker client
         docker_client = docker.from_env()
@@ -117,5 +123,4 @@ async def stop_live_data_consumer(
         )
 
     return {
-        "message": f"Consumer container stopped for collection '{collection_id}'."
-    }
+        "message": f"Consumer container stopped for collection '{collection_id}'."}

@@ -1,6 +1,8 @@
-from pydantic import BaseModel
-from typing import List, Dict, Any
 import uuid
+from typing import Any, Dict, List
+
+from pydantic import BaseModel
+
 
 class CollectionCreateRequest(BaseModel):
     name: str
@@ -8,9 +10,11 @@ class CollectionCreateRequest(BaseModel):
     tags: List[str] = []
     collection_schema: Dict[str, Any]
 
+
 class CollectionUpdateRequest(BaseModel):
     description: str = None
     tags: List[str] = None
+
 
 class CollectionResponse(BaseModel):
     collection_name: str

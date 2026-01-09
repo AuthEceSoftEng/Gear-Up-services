@@ -5,6 +5,7 @@ from utilities.cassandra_connector import get_cassandra_session
 
 session: Session = get_cassandra_session()
 
+
 def get_user_by_username(username: str):
     query = "SELECT * FROM user WHERE username = %s LIMIT 1 ALLOW FILTERING"
     result = session.execute(query, (username,))
@@ -13,17 +14,28 @@ def get_user_by_username(username: str):
         return user
     return None
 
+
 async def get_user_by_username_and_org_id(username: str, organization_id: str):
     query = "SELECT id FROM user WHERE username=%s AND organization_id=%s LIMIT 1 ALLOW FILTERING"
     result = session.execute(query, (username, organization_id)).one()
     return result
 
-async def insert_user(user_id: str, organization_id: str, username: str, hashed_password: str):
+
+async def insert_user(
+        user_id: str,
+        organization_id: str,
+        username: str,
+        hashed_password: str):
     query = """
         INSERT INTO user (id, organization_id, username, password)
         VALUES (%s, %s, %s, %s)
     """
-    session.execute(query, (user_id, organization_id, username, hashed_password))
+    session.execute(
+        query,
+        (user_id,
+         organization_id,
+         username,
+         hashed_password))
 
 
 async def delete_user_from_db(user_id: str):

@@ -6,7 +6,10 @@ from utilities.organization_utils import get_organization_by_id
 
 session = get_cassandra_session()
 
-async def create_project_in_db(organization_id: uuid.UUID, project_data: ProjectCreateRequest):
+
+async def create_project_in_db(
+        organization_id: uuid.UUID,
+        project_data: ProjectCreateRequest):
 
     project_id = uuid.uuid4()
     query = """
@@ -17,11 +20,13 @@ async def create_project_in_db(organization_id: uuid.UUID, project_data: Project
         project_id, organization_id, project_data.project_name,
         project_data.description, project_data.tags
     ))
-    
+
     return {"project_id": project_id}
 
 
-async def update_project_in_db(project_id: uuid.UUID, project_data: ProjectUpdateRequest):
+async def update_project_in_db(
+        project_id: uuid.UUID,
+        project_data: ProjectUpdateRequest):
 
     update_query = "UPDATE project SET "
     update_params = []
@@ -40,24 +45,27 @@ async def update_project_in_db(project_id: uuid.UUID, project_data: ProjectUpdat
     session.execute(update_query, tuple(update_params))
     return True
 
+
 async def delete_project_in_db(project_id: uuid.UUID):
 
     query = "DELETE FROM project WHERE id=%s"
     session.execute(query, (project_id,))
     return True
 
+
 async def get_all_organization_projects_from_db(organization_id: uuid.UUID):
 
     query = (
         "SELECT id, project_name, description, tags, creation_date, organization_id "
-        "FROM project WHERE organization_id=%s ALLOW FILTERING"
-    )
+        "FROM project WHERE organization_id=%s ALLOW FILTERING")
     return session.execute(query, (organization_id,)).all()
+
 
 def get_project_by_id(project_id: uuid.UUID, organization_id: uuid.UUID):
 
     query = "SELECT id, project_name, description, tags, creation_date, organization_id FROM project WHERE id=%s AND organization_id=%s LIMIT 1 ALLOW FILTERING"
-    return session.execute(query, (project_id,organization_id)).one()
+    return session.execute(query, (project_id, organization_id)).one()
+
 
 async def get_project_by_name(organization_id: uuid.UUID, project_name: str):
     query = "SELECT id FROM project WHERE organization_id=%s AND project_name=%s ALLOW FILTERING"

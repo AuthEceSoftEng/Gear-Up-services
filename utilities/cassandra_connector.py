@@ -5,6 +5,7 @@ from cassandra.policies import DCAwareRoundRobinPolicy, RetryPolicy
 from cassandra.query import SimpleStatement
 from config import settings
 
+
 def get_cassandra_session():
     # Replace with your actual datacenter name
     execution_profile = ExecutionProfile(
@@ -17,5 +18,6 @@ def get_cassandra_session():
         [settings.cassandra_contact_points], port=settings.cassandra_port,
         protocol_version=5, execution_profiles={EXEC_PROFILE_DEFAULT: execution_profile}
     )
-    session = cluster.connect('metadata')  # Make sure the keyspace is set correctly
+    # Make sure the keyspace is set correctly
+    session = cluster.connect('metadata')
     return session

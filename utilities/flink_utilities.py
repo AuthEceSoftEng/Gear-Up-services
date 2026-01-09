@@ -4,6 +4,7 @@ import os
 import docker
 from config import settings
 
+
 def generate_flink_script(
     project_name: str,
     topic_name: str,
@@ -36,7 +37,7 @@ CREATE TABLE KafkaSource (
 )
 \"\"\")
 """
-    
+
     sink_topic = f"{topic_name}.{every_n}{units}.{metric}.{attribute}"
     sink_table_sql = f"""
 t_env.execute_sql(\"\"\"
@@ -54,25 +55,28 @@ CREATE TABLE KafkaSink (
 )
 \"\"\")
 """
-    
+
     if interval_type == "tumbling":
-        window_start_sql = f"TUMBLE_START(`event_time`, INTERVAL '{every_n}' {units.upper()})"
-        window_end_sql = f"TUMBLE_END(`event_time`, INTERVAL '{every_n}' {units.upper()})"
-        window_sql = f"TUMBLE(`event_time`, INTERVAL '{every_n}' {units.upper()})"
+        window_start_sql = f"TUMBLE_START(`event_time`, INTERVAL '{every_n}' {
+            units.upper()})"
+        window_end_sql = f"TUMBLE_END(`event_time`, INTERVAL '{every_n}' {
+            units.upper()})"
+        window_sql = f"TUMBLE(`event_time`, INTERVAL '{every_n}' {
+            units.upper()})"
     elif interval_type == "sliding":
         window_start_sql = (
-            f"HOP_START(event_time, INTERVAL '{sliding_factor}' {units.upper()}, "
-            f"INTERVAL '{every_n}' {units.upper()})"
-        )
+            f"HOP_START(event_time, INTERVAL '{sliding_factor}' {
+                units.upper()}, " f"INTERVAL '{every_n}' {
+                units.upper()})")
         window_end_sql = (
-            f"HOP_END(event_time, INTERVAL '{sliding_factor}' {units.upper()}, "
-            f"INTERVAL '{every_n}' {units.upper()})"
-        )
+            f"HOP_END(event_time, INTERVAL '{sliding_factor}' {
+                units.upper()}, " f"INTERVAL '{every_n}' {
+                units.upper()})")
         window_sql = (
             f"HOP(event_time, INTERVAL '{sliding_factor}' {units.upper()}, "
             f"INTERVAL '{every_n}' {units.upper()})"
         )
-    
+
     aggregation_sql = f"""
 t_env.execute_sql(\"\"\"
 INSERT INTO KafkaSink
@@ -86,7 +90,7 @@ FROM KafkaSource
 GROUP BY `key`, {window_sql}
 \"\"\")
 """
- 
+
     return f"""
 from pyflink.table import TableEnvironment, EnvironmentSettings
 
@@ -99,10 +103,11 @@ table_config = t_env.get_config().set("table.exec.source.idle-timeout", "10000 m
 {aggregation_sql}
 """
 
+
 def deploy_flink_script(script_file_path: str):
     client = docker.from_env()
     container = client.containers.get('test-flink-jobmanager19-1')
-    
+
     with open(script_file_path, 'rb') as script_file:
         tar_stream = io.BytesIO()
         with tarfile.open(fileobj=tar_stream, mode='w') as tar:
@@ -111,7 +116,7 @@ def deploy_flink_script(script_file_path: str):
             tar.addfile(tar_info, script_file)
         tar_stream.seek(0)
         container.put_archive('/opt/flink', tar_stream)
-    
+
     exec_log = container.exec_run(
         f'/opt/flink/bin/flink run --python /opt/flink/{os.path.basename(script_file_path)} '
         '--jarfile flink-sql-connector-kafka-3.0.2-1.18.jar'

@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
-from dependencies import check_organization_exists, get_current_user_from_jwt, verify_superadmin
 import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from dependencies import check_organization_exists, get_current_user_from_jwt, verify_superadmin
 from services.user_service import (
     create_user_service,
     delete_user_service,

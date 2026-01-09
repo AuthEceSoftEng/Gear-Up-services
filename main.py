@@ -15,7 +15,7 @@ app = FastAPI(
     ),
 )
 
-#app.include_router(managerial.router)
+# app.include_router(managerial.router)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(organization.router, prefix="/api/v1")
 app.include_router(project.router, prefix="/api/v1")

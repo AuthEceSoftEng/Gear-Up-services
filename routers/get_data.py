@@ -1,29 +1,26 @@
-from utilities.organization_utils import get_organization_by_id
-from utilities.project_utils import get_project_by_id
-from utilities.collection_utils import get_collection_by_id
-from utilities.cassandra_connector import get_cassandra_session
-from fastapi import APIRouter, Depends, HTTPException, Query, Body
-from dependencies import (
-    check_organization_exists, check_project_exists, verify_api_key_access,
-    verify_endpoint_access, verify_write_access, get_organization_id
-)
-from utilities.collection_utils import check_collection_exists, unflatten_data  # Add this import
-from typing import List, Dict, Union
-import uuid
-from config import settings
-from confluent_kafka import Producer
-from utilities.organization_utils import get_organization_by_id
-from utilities.project_utils import get_project_by_id
-from utilities.collection_utils import get_collection_by_id
-from datetime import datetime
-import json 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from typing import List, Optional, Any, Dict
-from pydantic import BaseModel
 import json
 import uuid
 from datetime import datetime
-from dependencies import generate_filter_condition
+from typing import Any, Dict, List, Optional, Union
+
+from confluent_kafka import Producer
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from pydantic import BaseModel
+
+from config import settings
+from dependencies import (
+    check_organization_exists,
+    check_project_exists,
+    generate_filter_condition,
+    get_organization_id,
+    verify_api_key_access,
+    verify_endpoint_access,
+    verify_write_access
+)
+from utilities.cassandra_connector import get_cassandra_session
+from utilities.collection_utils import check_collection_exists, get_collection_by_id, unflatten_data
+from utilities.organization_utils import get_organization_by_id
+from utilities.project_utils import get_project_by_id
 
 
 session = get_cassandra_session()
@@ -32,19 +29,25 @@ session = get_cassandra_session()
 router = APIRouter(dependencies=[Depends(check_project_exists)])
 TAG = "Get Data"
 
+
 class Filter(BaseModel):
     property_name: str
     operator: str
     property_value: Any
     operands: Optional[List['Filter']] = None
 
+
 class OrderBy(BaseModel):
     field: str
     order: str  # 'asc' or 'desc'
 
-@router.get("/projects/{project_id}/collections/{collection_id}/get_data", 
-            tags=[TAG], 
-            dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)])
+
+@router.get(
+    "/projects/{project_id}/collections/{collection_id}/get_data",
+    tags=[TAG],
+    dependencies=[
+        Depends(check_collection_exists),
+        Depends(verify_endpoint_access)])
 async def get_data_from_collection(
     project_id: uuid.UUID,
     collection_id: uuid.UUID,
@@ -52,68 +55,74 @@ async def get_data_from_collection(
     filters: Optional[str] = Query(None),
     order_by: Optional[str] = Query(None),
     nested: bool = Query(True),  # Add parameter to control nested output
-    limit: Optional[int] = Query(None, description="Maximum number of records to return")
+    limit: Optional[int] = Query(
+        None, description="Maximum number of records to return")
 ):
     organization_id = get_organization_id()
     # Get names from IDs
-    organization_name = get_organization_by_id(organization_id).organization_name
+    organization_name = get_organization_by_id(
+        organization_id).organization_name
     project_name = get_project_by_id(project_id, organization_id).project_name
     collection_name = get_collection_by_id(
         collection_id, project_id, organization_id
     ).collection_name
-    
+
     # Form the keyspace and table names
     keyspace_name = f'"{organization_name}"'
     table_name = f'"{project_name}_{collection_name}"'
-    
+
     # Get schema information
     schema_query = """
-    SELECT column_name, type 
-    FROM system_schema.columns 
+    SELECT column_name, type
+    FROM system_schema.columns
     WHERE keyspace_name=%s AND table_name=%s
     """
-    
+
     # Debug information
-    print(f"Looking for schema with: keyspace={organization_name}, table={project_name}_{collection_name}")
-    
-    # IMPORTANT: For system_schema queries, Cassandra requires EXACT case matching
+    print(
+        f"Looking for schema with: keyspace={organization_name}, table={project_name}_{collection_name}")
+
+    # IMPORTANT: For system_schema queries, Cassandra requires EXACT case
+    # matching
     rows = session.execute(
         schema_query, (organization_name, f"{project_name}_{collection_name}")
     )
     schema = {row.column_name: row.type for row in rows}
-    
+
     # If no schema found, try fallbacks with different case combinations
     if not schema:
         print("No schema found with exact case, trying alternative cases...")
-        
+
         # Try all lowercase
         rows = session.execute(
-            schema_query, (organization_name.lower(), f"{project_name.lower()}_{collection_name.lower()}")
-        )
+            schema_query, (organization_name.lower(), f"{
+                project_name.lower()}_{
+                collection_name.lower()}"))
         schema = {row.column_name: row.type for row in rows}
-        
+
         # If still empty, check if table exists at all
         if not schema:
             table_query = "SELECT table_name FROM system_schema.tables WHERE keyspace_name=%s"
-            tables = [r.table_name for r in session.execute(table_query, (organization_name,))]
+            tables = [
+                r.table_name for r in session.execute(
+                    table_query, (organization_name,))]
             print(f"Tables in keyspace: {tables}")
-            
+
             # Only raise error if we need to validate attributes
             if attributes:
                 raise HTTPException(
-                    status_code=422, 
-                    detail=f"Collection '{collection_name}' does not have a defined schema"
-                )
-    
+                    status_code=422,
+                    detail=f"Collection '{collection_name}' does not have a defined schema")
+
     # Validate attributes
     if attributes:
         invalid_attrs = [attr for attr in attributes if attr not in schema]
         if invalid_attrs:
             raise HTTPException(
-                status_code=422, 
+                status_code=422,
                 detail=f"Attributes not in schema: {', '.join(invalid_attrs)}"
             )
-    
+
     # Build query
     if attributes:
         # Quote each attribute name to handle special characters
@@ -122,7 +131,7 @@ async def get_data_from_collection(
     else:
         select_clause = '*'
     query = f"SELECT {select_clause} FROM {keyspace_name}.{table_name}"
-    
+
     # Handle filters
     conditions = []
     if filters:
@@ -133,8 +142,8 @@ async def get_data_from_collection(
                     or_conditions = []
                     for operand in f["operands"]:
                         filter_condition = generate_filter_condition(
-                            operand["property_name"], 
-                            operand["operator"], 
+                            operand["property_name"],
+                            operand["operator"],
                             operand["property_value"]
                         )
                         # Only add non-empty filter conditions
@@ -145,8 +154,8 @@ async def get_data_from_collection(
                         conditions.append(f"({' OR '.join(or_conditions)})")
                 else:
                     filter_condition = generate_filter_condition(
-                        f['property_name'], 
-                        f['operator'], 
+                        f['property_name'],
+                        f['operator'],
                         f['property_value']
                     )
                     # Only add non-empty filter conditions
@@ -154,15 +163,15 @@ async def get_data_from_collection(
                         conditions.append(filter_condition)
         except json.JSONDecodeError:
             raise HTTPException(
-                status_code=422, 
+                status_code=422,
                 detail="Invalid filter format"
             )
-    
+
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
-    
+
     query += " ALLOW FILTERING"
-    
+
     # Execute query
     try:
         results = session.execute(query)
@@ -171,16 +180,19 @@ async def get_data_from_collection(
         for row in results:
             row_dict = {}
             for i, column_name in enumerate(row._fields):
-                # Find the original column name from schema that matches this Python identifier
+                # Find the original column name from schema that matches this
+                # Python identifier
                 original_name = column_name
                 for schema_col in schema.keys():
                     # Convert schema column name to Python identifier format for comparison
-                    # Replace all special characters with underscores (except % which gets removed)
+                    # Replace all special characters with underscores (except %
+                    # which gets removed)
                     python_identifier = (
                         schema_col
                         .replace('-', '_')
                         .replace('@', '_')
-                        .replace('%', '')  # % gets completely removed, not replaced with _
+                        # % gets completely removed, not replaced with _
+                        .replace('%', '')
                         .replace('.', '_')
                         .replace('/', '_')
                         .replace(':', '_')  # Add colon support
@@ -192,42 +204,44 @@ async def get_data_from_collection(
                         break
                 # Convert DECIMAL values to float for better JSON serialization
                 value = row[i]
-                if hasattr(value, '__class__') and 'Decimal' in value.__class__.__name__:
+                if hasattr(
+                        value,
+                        '__class__') and 'Decimal' in value.__class__.__name__:
                     value = float(value)
                 row_dict[original_name] = value
             all_results.append(row_dict)
-        
+
         # Handle ordering in Python BEFORE applying limit
         if order_by:
             try:
                 order_by_dict = json.loads(order_by)
                 if order_by_dict['field'] not in schema:
                     raise HTTPException(
-                        status_code=422,
-                        detail=f"Order field '{order_by_dict['field']}' not in schema"
-                    )
+                        status_code=422, detail=f"Order field '{
+                            order_by_dict['field']}' not in schema")
                 all_results.sort(
-                    key=lambda x: x.get(order_by_dict['field']) if x.get(order_by_dict['field']) is not None else "",
-                    reverse=(order_by_dict['order'].lower() == "desc")
-                )
+                    key=lambda x: x.get(
+                        order_by_dict['field']) if x.get(
+                        order_by_dict['field']) is not None else "", reverse=(
+                        order_by_dict['order'].lower() == "desc"))
             except json.JSONDecodeError:
                 raise HTTPException(
                     status_code=422,
                     detail="Invalid order_by format"
                 )
-        
+
         # Apply limit AFTER sorting to get the correct subset
         if limit:
             results_list = all_results[:limit]
         else:
             results_list = all_results
-        
+
         # Transform results if nested=True
         if nested:
             # For proper unflattening, we need to pass the raw keys as they are
             # since they were already flattened with $ separator during storage
             results_list = [
-                unflatten_data(item) 
+                unflatten_data(item)
                 for item in results_list
             ]
     except Exception as e:
@@ -235,11 +249,11 @@ async def get_data_from_collection(
             status_code=500,
             detail=f"Database query failed: {str(e)}"
         )
-    
+
     # Prepare response without pagination metadata
     response = {
         "data": results_list,
         "total_count": len(results_list)
     }
-    
+
     return response

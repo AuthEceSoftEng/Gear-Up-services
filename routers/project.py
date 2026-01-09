@@ -1,21 +1,36 @@
-from fastapi import APIRouter, Depends, HTTPException
+import uuid
 from typing import List
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from dependencies import (
+    check_organization_exists,
+    check_project_exists,
+    get_organization_id,
+    verify_endpoint_access,
+    verify_user_belongs_to_organization
+)
 from models.project_models import (
-    ProjectCreateRequest, ProjectUpdateRequest, ProjectResponse
+    ProjectCreateRequest,
+    ProjectResponse,
+    ProjectUpdateRequest
 )
 from services.project_service import (
-    create_project_service, update_project_service, delete_project_service,
-    get_all_projects_service, get_project_by_id_service
+    create_project_service,
+    delete_project_service,
+    get_all_projects_service,
+    get_project_by_id_service,
+    update_project_service
 )
-from dependencies import check_organization_exists, check_project_exists, verify_user_belongs_to_organization, verify_endpoint_access, get_organization_id
-import uuid
 
 router = APIRouter()
 
 TAG = "Project Management"
 
 
-@router.post("/projects", tags=[TAG], dependencies=[Depends(verify_user_belongs_to_organization)])
+@router.post("/projects",
+             tags=[TAG],
+             dependencies=[Depends(verify_user_belongs_to_organization)])
 async def create_project(
     project_data: ProjectCreateRequest
 ):
@@ -23,11 +38,10 @@ async def create_project(
     return await create_project_service(organization_id, project_data)
 
 
-@router.put(
-    "/projects/{project_id}",
-    tags=[TAG],
-    dependencies=[Depends(verify_user_belongs_to_organization), Depends(check_project_exists)]
-)
+@router.put("/projects/{project_id}",
+            tags=[TAG],
+            dependencies=[Depends(verify_user_belongs_to_organization),
+                          Depends(check_project_exists)])
 async def update_project(
     project_id: uuid.UUID,
     project_data: ProjectUpdateRequest,
@@ -37,11 +51,10 @@ async def update_project(
     return {"message": "Project successfully updated"}
 
 
-@router.delete(
-    "/projects/{project_id}",
-    tags=[TAG],
-    dependencies=[Depends(verify_user_belongs_to_organization), Depends(check_project_exists)]
-)
+@router.delete("/projects/{project_id}",
+               tags=[TAG],
+               dependencies=[Depends(verify_user_belongs_to_organization),
+                             Depends(check_project_exists)])
 async def delete_project(
     project_id: uuid.UUID,
 ):
@@ -69,7 +82,7 @@ async def get_all_projects():
 )
 async def get_project_by_id(
     project_id: uuid.UUID,
-    project = Depends(check_project_exists)
+    project=Depends(check_project_exists)
 ):
     organization_id = get_organization_id()
     return await get_project_by_id_service(project)
