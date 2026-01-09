@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends
 from dependencies import (
     check_project_exists,
     get_organization_id,
+    verify_endpoint_access,
     verify_user_belongs_to_organization
 )
 from models.project_models import (

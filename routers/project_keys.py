@@ -13,6 +13,7 @@ from dependencies import (
     check_project_exists,
     verify_user_belongs_to_organization)
 from models.project_keys_models import (
+    BaseKeyModel,
     ProjectKeyCreateRequest,
     ProjectKeyResponse
 )

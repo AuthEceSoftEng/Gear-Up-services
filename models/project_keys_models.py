@@ -1,3 +1,4 @@
+# pylint: disable=too-few-public-methods
 """Project API key data models.
 
 This module defines Pydantic models for project API key-related requests and responses,
@@ -68,4 +69,5 @@ class DeleteKeyRequest(BaseModel):
 
 
 class RegenerateKeyRequest(BaseModel):
+    """Request model for regenerating a project key."""
     key_value: str

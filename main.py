@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from config import settings
 from routers import (
     auth, organization, project, project_keys, collections,
-    send_data, get_data, get_data_stats, delete_data, 
+    send_data, get_data, get_data_stats, delete_data
 )
 app = FastAPI(
     title=settings.app_name,

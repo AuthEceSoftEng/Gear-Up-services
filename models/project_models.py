@@ -1,3 +1,4 @@
+# pylint: disable=too-few-public-methods
 """Project data models.
 
 This module defines Pydantic models for project-related requests and responses.

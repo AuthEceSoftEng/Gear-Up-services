@@ -1,3 +1,4 @@
+# pylint: disable=too-few-public-methods
 """Collection data models.
 
 This module defines Pydantic models for collection-related requests and responses.

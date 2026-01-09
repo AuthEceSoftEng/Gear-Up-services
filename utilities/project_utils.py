@@ -6,7 +6,7 @@ in the Cassandra database.
 
 import uuid
 from models.project_models import ProjectCreateRequest, ProjectUpdateRequest
-from utilities.cassandra_connector import get_cassandra_connector
+from utilities.cassandra_connector import get_cassandra_session
 
 session = get_cassandra_session()
 

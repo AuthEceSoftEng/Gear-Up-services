@@ -1,3 +1,4 @@
+# pylint: disable=too-few-public-methods
 """User data models.
 
 This module defines Pydantic models for user-related requests and responses.

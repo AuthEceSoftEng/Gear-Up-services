@@ -1,3 +1,4 @@
+# pylint: disable=too-few-public-methods
 """Data deletion endpoints.
 
 This module provides API endpoints for deleting data from collections

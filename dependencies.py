@@ -12,7 +12,6 @@ from typing import List, Optional
 import pandas as pd
 from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, OAuth2PasswordBearer
-from jose import jwt
 
 from config import settings
 from services.auth_service import verify_jwt_token
@@ -51,10 +50,9 @@ def get_current_user_from_jwt(token: str = Depends(oauth2_scheme)):
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="User not found")
         return user
-    else:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="No credentials provided")
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="No credentials provided")
 
 
 def validate_api_key(api_key: str, project_id: uuid.UUID):
@@ -183,7 +181,7 @@ def verify_endpoint_access(
     if jwt_token:
         return verify_user_belongs_to_organization(
             get_current_user_from_jwt(jwt_token))
-    elif api_key:
+    if api_key:
         return verify_api_key_access(project_id, roles, api_key)
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -212,7 +210,7 @@ def verify_master_access(
     if jwt_token:
         return verify_user_belongs_to_organization(
             get_current_user_from_jwt(jwt_token))
-    elif api_key:
+    if api_key:
         return verify_api_key_access(project_id, ['master'], api_key)
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -279,8 +277,7 @@ def contains_special_characters(
     # Search for the pattern in the string
     if re.search(pattern, s):
         return True
-    else:
-        return False
+    return False
 
 
 def check_organization_exists(organization_id: uuid.UUID):
@@ -340,42 +337,36 @@ def generate_filter_condition(prop_name, operator, prop_value):
     if operator == "eq":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" = {prop_value}'
-        else:
-            return f'"{prop_name}" = \'{prop_value}\''
-    elif operator == "ne":
+        return f'"{prop_name}" = \'{prop_value}\''
+    if operator == "ne":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" != {prop_value}'
-        else:
-            return f'"{prop_name}" != \'{prop_value}\''
-    elif operator == "lt" or operator == "less":
+        return f'"{prop_name}" != \'{prop_value}\''
+    if operator == "lt" or operator == "less":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" < {prop_value}'
-        else:
-            return f'"{prop_name}" < \'{prop_value}\''
-    elif operator == "lte" or operator == "le":
+        return f'"{prop_name}" < \'{prop_value}\''
+    if operator == "lte" or operator == "le":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" <= {prop_value}'
-        else:
-            return f'"{prop_name}" <= \'{prop_value}\''
-    elif operator == "gt" or operator == "greater":
+        return f'"{prop_name}" <= \'{prop_value}\''
+    if operator == "gt" or operator == "greater":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" > {prop_value}'
-        else:
-            return f'"{prop_name}" > \'{prop_value}\''
-    elif operator == "gte" or operator == "ge":
+        return f'"{prop_name}" > \'{prop_value}\''
+    if operator == "gte" or operator == "ge":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" >= {prop_value}'
-        else:
-            return f'"{prop_name}" >= \'{prop_value}\''
-    elif operator == "in":
+        return f'"{prop_name}" >= \'{prop_value}\''
+    if operator == "in":
         if all(isinstance(v, (int, float)) for v in prop_value):
             values = ", ".join([str(v) for v in prop_value])
         else:
             values = ", ".join([f"'{v}'" for v in prop_value])
         return f'"{prop_name}" IN ({values})'
-    elif operator == "contains":
+    if operator == "contains":
         return f'"{prop_name}" CONTAINS \'{prop_value}\''
-    elif operator == "not_contains":
+    if operator == "not_contains":
         return f'"{prop_name}" NOT CONTAINS \'{prop_value}\''
     return ""
 
@@ -409,7 +400,7 @@ def get_interval_start(
             timedelta(minutes=interval_start_minutes)
         return interval_start.replace(second=0, microsecond=0)
 
-    elif interval_unit.lower() in ['hours', 'hour']:
+    if interval_unit.lower() in ['hours', 'hour']:
         # Align to the start of the hour interval from the reference point
         total_hours_since_reference = int(
             (timestamp - reference_time).total_seconds() // 3600)
@@ -418,7 +409,7 @@ def get_interval_start(
         interval_start = reference_time + timedelta(hours=interval_start_hours)
         return interval_start.replace(minute=0, second=0, microsecond=0)
 
-    elif interval_unit.lower() in ['day', 'days']:
+    if interval_unit.lower() in ['day', 'days']:
         # Align to the start of the day interval, using the reference time
         start_date = reference_time.replace(
             hour=0, minute=0, second=0, microsecond=0)
@@ -427,7 +418,7 @@ def get_interval_start(
             timedelta(days=(timestamp - start_date).days - days_offset)
         return interval_start
 
-    elif interval_unit.lower() in ['weeks', 'week']:
+    if interval_unit.lower() in ['weeks', 'week']:
         # Align to the start of the week interval, starting from the reference
         # week (align to Monday)
         start_of_week = reference_time - \
@@ -440,7 +431,7 @@ def get_interval_start(
             hour=0, minute=0, second=0, microsecond=0
         )
 
-    elif interval_unit.lower() in ['month', 'months']:
+    if interval_unit.lower() in ['month', 'months']:
         # Calculate the "interval_value" month start from the reference time
         month_offset = ((timestamp.year - reference_time.year) * 12 +
                         timestamp.month - reference_time.month) % interval_value
@@ -451,13 +442,14 @@ def get_interval_start(
                 year=timestamp.year - 1, month=new_month, day=1,
                 hour=0, minute=0, second=0, microsecond=0
             )
-        return timestamp.replace(
-            month=new_month,
-            day=1,
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0)
+        else:
+            return timestamp.replace(
+                month=new_month,
+                day=1,
+                hour=0,
+                minute=0,
+                second=0,
+                microsecond=0)
 
     raise ValueError(f"Unsupported interval unit: {interval_unit}")
 

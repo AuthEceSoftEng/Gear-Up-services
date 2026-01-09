@@ -1,3 +1,4 @@
+# pylint: disable=too-few-public-methods
 """Application configuration settings.
 
 This module defines the application settings including JWT configuration,
@@ -51,6 +52,7 @@ class Settings(BaseSettings):
         "default-organization-id")
 
     class Config:
+        """Pydantic configuration for Settings model."""
         case_sensitive = True  # Ensure environment variables are case sensitive
 
 
