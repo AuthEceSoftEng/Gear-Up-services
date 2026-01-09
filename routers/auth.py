@@ -5,8 +5,6 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 
-from config import settings  # Import the settings directly from config
-from dependencies import verify_superadmin
 from services.auth_service import create_access_token, verify_password
 from utilities.user_utils import get_user_by_username
 
@@ -36,12 +34,3 @@ async def login_for_access_token(
     )
 
     return {"access_token": access_token, "token_type": "bearer"}
-"""
-@router.get("/me")
-async def read_users_me(current_user: dict = Depends(get_current_user_from_jwt)):
-    # Here, current_user is the user data that was extracted from the JWT
-    return {"username": current_user.username, "role": current_user.role}
-
-@router.get("/admin-area")
-async def access_admin_area(superadmin: dict = Depends(verify_superadmin)):
-    return {"message": f"Welcome to the admin area, {superadmin.username}!"} """

@@ -6,9 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from dependencies import (
     check_project_exists,
     get_organization_id,
-    verify_api_key_access,
-    verify_endpoint_access,
-    verify_master_access
+    verify_endpoint_access
 )
 from models.collection_models import (
     CollectionCreateRequest,

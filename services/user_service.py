@@ -5,7 +5,6 @@ from passlib.context import CryptContext
 
 from dependencies import contains_special_characters
 from models.user_models import UserRequest
-from utilities.organization_utils import get_organization_by_id
 from utilities.user_utils import (
     delete_user_from_db,
     get_all_users_in_organization,

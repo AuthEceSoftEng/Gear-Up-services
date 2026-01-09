@@ -1,7 +1,6 @@
 import uuid
 from typing import List
 
-from models.organization_models import OrganizationUpdateRequest
 from utilities.cassandra_connector import get_cassandra_session
 
 session = get_cassandra_session()

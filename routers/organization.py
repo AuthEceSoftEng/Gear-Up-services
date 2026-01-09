@@ -1,9 +1,6 @@
 from fastapi import APIRouter, Depends
 
 from dependencies import (
-    check_organization_exists,
-    get_organization_id,
-    verify_superadmin,
     verify_user_belongs_to_organization
 )
 from models.organization_models import (
@@ -11,9 +8,6 @@ from models.organization_models import (
     OrganizationUpdateRequest
 )
 from services.organization_service import (
-    create_organization_service,
-    delete_organization_service,
-    get_all_organizations_service,
     get_organization_info_service,
     update_organization_service
 )

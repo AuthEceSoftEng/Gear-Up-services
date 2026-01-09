@@ -8,7 +8,6 @@ from dependencies import (
     get_organization_id,
     verify_user_belongs_to_organization)
 from models.project_keys_models import (
-    BaseKeyModel,
     ProjectKeyCreateRequest,
     ProjectKeyResponse
 )

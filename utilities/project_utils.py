@@ -1,7 +1,6 @@
 import uuid
 from models.project_models import ProjectCreateRequest, ProjectUpdateRequest
 from utilities.cassandra_connector import get_cassandra_session
-from utilities.organization_utils import get_organization_by_id
 
 session = get_cassandra_session()
 

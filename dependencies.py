@@ -2,13 +2,13 @@
 
 import re
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import List, Optional
 
 import pandas as pd
 from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, OAuth2PasswordBearer
-from jose import JWTError, jwt
+from jose import jwt
 
 from config import settings
 from services.auth_service import verify_jwt_token
@@ -122,7 +122,7 @@ def verify_master_access(
 ):
     if jwt_token:
         return verify_user_belongs_to_organization(
-            get_organization_id(), get_current_user_from_jwt(jwt_token))
+            get_current_user_from_jwt(jwt_token))
     elif api_key:
         return verify_api_key_access(project_id, ['master'], api_key)
     raise HTTPException(
@@ -138,7 +138,7 @@ def verify_write_access(
         api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)):
     if jwt_token:
         return verify_user_belongs_to_organization(
-            organization_id, get_current_user_from_jwt(jwt_token))
+            get_current_user_from_jwt(jwt_token))
     elif api_key:
         return verify_api_key_access(project_id, ['write', 'master'], api_key)
     raise HTTPException(

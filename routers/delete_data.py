@@ -3,8 +3,8 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
-from pydantic import BaseModel
 from utilities.project_utils import get_project_by_id
+from utilities.organization_utils import get_organization_by_id
 from utilities.collection_utils import get_collection_by_id, check_collection_exists
 from utilities.cassandra_connector import get_cassandra_session
 from dependencies import check_project_exists, verify_master_access, get_organization_id

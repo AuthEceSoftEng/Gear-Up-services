@@ -35,7 +35,7 @@ def insert_project_key(project_id: uuid.UUID, key_type: str) -> str:
 
         return key_value
     except Exception as e:
-        logging.error(f"Error inserting project key: {e}")
+        logging.error("Error inserting project key: %s", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to create project key") from e
@@ -57,7 +57,7 @@ def fetch_project_keys_by_category(project_id: uuid.UUID, key_category: str):
                 "FROM metadata.api_keys WHERE project_id=%s AND key_type=%s ALLOW FILTERING")
             rows = session.execute(query, (project_id, key_category))
     except BaseException as e:
-        logging.error(f"Error fetching project keys by category: {e}")
+        logging.error("Error fetching project keys by category: %s", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to fetch project keys"
@@ -85,7 +85,7 @@ def update_project_key(key_id: uuid.UUID, current_key_value: str) -> str:
 
         return new_key_value
     except Exception as e:
-        logging.error(f"Error updating project key: {e}")
+        logging.error("Error updating project key: %s", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to update project key") from e
@@ -107,7 +107,7 @@ def delete_key_by_value(key_id: uuid.UUID):
         delete_query = "DELETE FROM metadata.api_keys WHERE id=%s"
         session.execute(delete_query, (key_id,))
     except Exception as e:
-        logging.error(f"Error deleting key by value: {e}")
+        logging.error("Error deleting key by value: %s", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to delete project key") from e
@@ -122,7 +122,7 @@ def get_project_key_by_value(key_value: str, project_id: uuid.UUID):
             "FROM metadata.api_keys WHERE api_key=%s and project_id=%s LIMIT 1 ALLOW FILTERING")
         key = session.execute(query, (key_value, project_id)).one()
     except Exception as e:
-        logging.error(f"Error retrieving project key by value: {e}")
+        logging.error("Error retrieving project key by value: %s", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to fetch project key"

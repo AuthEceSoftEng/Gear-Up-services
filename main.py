@@ -5,7 +5,6 @@ from routers import (
     send_data, get_data, get_data_stats, get_live_data,
     live_aggregations, delete_data, collection_keys
 )
-from config import settings
 app = FastAPI(
     title=settings.app_name,
     version="1.0.1",  # Change version here
