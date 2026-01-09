@@ -4,7 +4,6 @@ from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel
-from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
 from utilities.collection_utils import get_collection_by_id, check_collection_exists
 from utilities.cassandra_connector import get_cassandra_session
@@ -65,10 +64,17 @@ async def delete_data_from_collection(
     table_name = f'"{project_name}_{collection_name}"'
 
     # Validate that at least one criteria is provided
-    if not delete_request.key and not delete_request.timestamp_from and not delete_request.timestamp_to:
+    if (
+        not delete_request.key
+        and not delete_request.timestamp_from
+        and not delete_request.timestamp_to
+    ):
         raise HTTPException(
             status_code=400,
-            detail="At least one deletion criteria must be provided (key or timestamp range)"
+            detail=(
+                "At least one deletion criteria must be provided "
+                "(key or timestamp range)"
+            )
         )
 
     try:
@@ -80,19 +86,19 @@ async def delete_data_from_collection(
                 ts_from = datetime.fromisoformat(
                     delete_request.timestamp_from.replace('Z', '+00:00')
                 )
-            except ValueError:
+            except ValueError as e:
                 raise HTTPException(
                     status_code=400,
-                    detail="Invalid timestamp_from format. Use ISO format.")
+                    detail="Invalid timestamp_from format. Use ISO format.") from e
         if delete_request.timestamp_to:
             try:
                 ts_to = datetime.fromisoformat(
                     delete_request.timestamp_to.replace('Z', '+00:00')
                 )
-            except ValueError:
+            except ValueError as e:
                 raise HTTPException(
                     status_code=400,
-                    detail="Invalid timestamp_to format. Use ISO format.")
+                    detail="Invalid timestamp_to format. Use ISO format.") from e
 
         # Handle different deletion scenarios
         if delete_request.key:
@@ -137,13 +143,13 @@ async def delete_data_from_collection(
 
                 if ts_from and ts_to:
                     time_conditions.append(
-                        f'"timestamp" >= %s AND "timestamp" <= %s')
+                        '"timestamp" >= %s AND "timestamp" <= %s')
                     time_params.extend([ts_from, ts_to])
                 elif ts_from:
-                    time_conditions.append(f'"timestamp" >= %s')
+                    time_conditions.append('"timestamp" >= %s')
                     time_params.append(ts_from)
                 elif ts_to:
-                    time_conditions.append(f'"timestamp" <= %s')
+                    time_conditions.append('"timestamp" <= %s')
                     time_params.append(ts_to)
 
                 time_where = " AND ".join(time_conditions)
@@ -199,7 +205,10 @@ async def delete_data_from_collection(
             if not ts_from and not ts_to:
                 raise HTTPException(
                     status_code=400,
-                    detail="When no key is specified, at least one timestamp filter must be provided"
+                    detail=(
+                        "When no key is specified, at least one timestamp "
+                        "filter must be provided"
+                    )
                 )
 
             # Since Cassandra doesn't allow DISTINCT with WHERE on clustering columns,
@@ -213,13 +222,13 @@ async def delete_data_from_collection(
 
             if ts_from and ts_to:
                 time_conditions.append(
-                    f'"timestamp" >= %s AND "timestamp" <= %s')
+                    '"timestamp" >= %s AND "timestamp" <= %s')
                 time_params.extend([ts_from, ts_to])
             elif ts_from:
-                time_conditions.append(f'"timestamp" >= %s')
+                time_conditions.append('"timestamp" >= %s')
                 time_params.append(ts_from)
             elif ts_to:
-                time_conditions.append(f'"timestamp" <= %s')
+                time_conditions.append('"timestamp" <= %s')
                 time_params.append(ts_to)
 
             time_where = " AND ".join(time_conditions)
@@ -283,4 +292,4 @@ async def delete_data_from_collection(
         raise HTTPException(
             status_code=500,
             detail=f"Failed to delete data: {str(e)}"
-        )
+        ) from e

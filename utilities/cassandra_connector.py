@@ -2,7 +2,6 @@
 
 from cassandra.cluster import Cluster, ExecutionProfile, EXEC_PROFILE_DEFAULT
 from cassandra.policies import DCAwareRoundRobinPolicy, RetryPolicy
-from cassandra.query import SimpleStatement
 from config import settings
 
 

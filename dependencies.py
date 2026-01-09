@@ -2,7 +2,6 @@
 
 import re
 import uuid
-from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import List, Optional
 
@@ -54,10 +53,10 @@ def validate_api_key(api_key: str, project_id: uuid.UUID):
         key_data = session.execute(query, (api_key, project_id)).one()
         if key_data:
             return key_data.key_type, key_data.project_id
-    except BaseException:
+    except BaseException as e:
         raise HTTPException(
             status_code=status.HTTP_401_FORBIDDEN,
-            detail="Invalid API key")
+            detail="Invalid API key") from e
 
 
 def check_api_key(
@@ -72,7 +71,7 @@ def check_api_key(
     if key_type not in accepted_roles:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Insufficient privileges to access this resource"
+            detail="Insufficient privileges to access this resource"
         )
     return True
 
@@ -95,7 +94,7 @@ def verify_user_belongs_to_organization(
     if current_user.role != "superadmin" and current_user.organization_id != get_organization_id():
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"You don't have access to this organization."
+            detail="You don't have access to this organization."
         )
     return current_user
 
@@ -150,9 +149,11 @@ def verify_write_access(
 
 def verify_api_key_access(
         project_id: uuid.UUID,
-        roles: List[str] = ['master', 'read', 'write'],
+        roles: Optional[List[str]] = None,
         api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)
 ):
+    if roles is None:
+        roles = ['master', 'read', 'write']
     key_type, key_project_id = validate_api_key(api_key, project_id)
     return check_api_key(key_type, key_project_id, project_id, roles)
 

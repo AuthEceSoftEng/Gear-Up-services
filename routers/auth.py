@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from config import settings  # Import the settings directly from config
-from dependencies import get_current_user_from_jwt, verify_superadmin
+from dependencies import verify_superadmin
 from services.auth_service import create_access_token, verify_password
 from utilities.user_utils import get_user_by_username
 

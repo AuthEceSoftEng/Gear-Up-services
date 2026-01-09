@@ -8,7 +8,12 @@ from utilities.project_utils import get_project_by_id
 from utilities.collection_utils import (
     check_collection_exists, get_collection_by_id
 )
-from dependencies import check_organization_exists, verify_api_key_access, check_project_exists, verify_endpoint_access
+from dependencies import (
+    check_organization_exists,
+    verify_api_key_access,
+    check_project_exists,
+    verify_endpoint_access
+)
 
 router = APIRouter(
     dependencies=[
@@ -68,7 +73,7 @@ async def start_live_data_consumer(
         raise HTTPException(
             status_code=500,
             detail=f"Failed to start consumer container: {str(e)}"
-        )
+        ) from e
 
     return {
         "message": f"Consumer container started for collection '{collection_id}'."}
@@ -114,13 +119,13 @@ async def stop_live_data_consumer(
                 detail=(
                     f"Live data consumer container not found for the collection '{collection_id}'"
                 )
-            )
+            ) from None
 
     except Exception as e:
         raise HTTPException(
             status_code=500,
             detail=f"Failed to stop consumer container: {str(e)}"
-        )
+        ) from e
 
     return {
         "message": f"Consumer container stopped for collection '{collection_id}'."}

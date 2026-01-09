@@ -2,7 +2,6 @@ import uuid
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
 from utilities.collection_utils import get_collection_by_id, check_collection_exists
 from utilities.cassandra_connector import get_cassandra_session
@@ -92,4 +91,4 @@ async def get_key_statistics(
         raise HTTPException(
             status_code=500,
             detail=f"Failed to retrieve statistics for key '{key}': {str(e)}"
-        )
+        ) from e

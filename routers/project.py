@@ -1,7 +1,7 @@
 import uuid
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from dependencies import (
     check_organization_exists,
@@ -46,7 +46,6 @@ async def update_project(
     project_id: uuid.UUID,
     project_data: ProjectUpdateRequest,
 ):
-    organization_id = get_organization_id()
     await update_project_service(project_id, project_data)
     return {"message": "Project successfully updated"}
 
@@ -58,7 +57,6 @@ async def update_project(
 async def delete_project(
     project_id: uuid.UUID,
 ):
-    organization_id = get_organization_id()
     await delete_project_service(project_id)
     return {"message": "Project successfully deleted"}
 
@@ -81,8 +79,6 @@ async def get_all_projects():
     dependencies=[Depends(verify_endpoint_access)]
 )
 async def get_project_by_id(
-    project_id: uuid.UUID,
     project=Depends(check_project_exists)
 ):
-    organization_id = get_organization_id()
     return await get_project_by_id_service(project)

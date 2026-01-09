@@ -1,17 +1,12 @@
-import uuid
-from typing import List
-
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from dependencies import (
     check_organization_exists,
-    get_current_user_from_jwt,
     get_organization_id,
     verify_superadmin,
     verify_user_belongs_to_organization
 )
 from models.organization_models import (
-    OrganizationCreateRequest,
     OrganizationResponse,
     OrganizationUpdateRequest
 )

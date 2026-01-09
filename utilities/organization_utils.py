@@ -1,7 +1,6 @@
 import uuid
 from typing import List
 
-from cassandra.cluster import Session
 from models.organization_models import OrganizationUpdateRequest
 from utilities.cassandra_connector import get_cassandra_session
 

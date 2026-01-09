@@ -20,9 +20,8 @@ class Settings(BaseSettings):
     # Default algorithm for JWT
     jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256")
     jwt_expiration_minutes: int = int(
-        os.getenv(
-            "JWT_EXPIRATION_MINUTES",
-            230))  # Token expiration time
+        os.getenv("JWT_EXPIRATION_MINUTES",'230')
+    )  # Token expiration time
 
     # Kafka Settings
     kafka_brokers: str = os.getenv("KAFKA_BROKERS", "localhost:59498")
@@ -30,7 +29,7 @@ class Settings(BaseSettings):
     # Cassandra Settings
     cassandra_contact_points: str = os.getenv(
         "CASSANDRA_CONTACT_POINTS", "localhost")
-    cassandra_port: int = int(os.getenv("CASSANDRA_PORT", 9042))
+    cassandra_port: int = int(os.getenv("CASSANDRA_PORT", '9042'))
     cassandra_keyspace: str = os.getenv("CASSANDRA_KEYSPACE", "metadata")
 
     # Other Settings

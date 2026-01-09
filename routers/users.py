@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from dependencies import check_organization_exists, get_current_user_from_jwt, verify_superadmin
 from services.user_service import (
@@ -21,7 +21,7 @@ router = APIRouter(
 async def create_user(
     organization_id: uuid.UUID,
     user_data: UserRequest,
-    current_user: dict = Depends(verify_superadmin)
+    _current_user: dict = Depends(verify_superadmin)
 ):
     return await create_user_service(organization_id, user_data)
 
@@ -29,7 +29,7 @@ async def create_user(
 @router.get("/organizations/{organization_id}/users")
 async def get_all_users(
     organization_id: uuid.UUID,
-    current_user: dict = Depends(verify_superadmin)
+    _current_user: dict = Depends(verify_superadmin)
 ):
     return await get_all_users_service(organization_id)
 

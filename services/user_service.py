@@ -9,7 +9,6 @@ from utilities.organization_utils import get_organization_by_id
 from utilities.user_utils import (
     delete_user_from_db,
     get_all_users_in_organization,
-    get_user_by_username,
     get_user_by_username_and_org_id,
     insert_user,
     update_user_password_in_db
@@ -30,7 +29,10 @@ async def create_user_service(
     ):
         raise HTTPException(
             status_code=400,
-            detail="Invalid username format. Usernames can only contain latin letters, numbers, and underscores."
+            detail=(
+                "Invalid username format. Usernames can only contain "
+                "latin letters, numbers, and underscores."
+            )
         )
     existing_user = get_user_by_username(user_data.username)
     if existing_user:

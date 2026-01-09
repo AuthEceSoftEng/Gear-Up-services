@@ -5,7 +5,6 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 from fastapi import HTTPException, status
 from config import settings
-from utilities.user_utils import get_user_by_username
 
 # Secret key and algorithm for JWT
 SECRET_KEY = settings.jwt_secret_key
@@ -52,5 +51,5 @@ def verify_jwt_token(token: str):
         if username is None:
             raise credentials_exception
         return username
-    except JWTError:
-        raise credentials_exception
+    except JWTError as e:
+        raise credentials_exception from e

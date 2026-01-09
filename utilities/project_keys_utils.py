@@ -38,7 +38,7 @@ def insert_project_key(project_id: uuid.UUID, key_type: str) -> str:
         logging.error(f"Error inserting project key: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create project key")
+            detail="Failed to create project key") from e
 
 # Fetch project keys by category or all keys
 
@@ -56,12 +56,12 @@ def fetch_project_keys_by_category(project_id: uuid.UUID, key_category: str):
                 "SELECT id, api_key, key_type, created_at, project_id "
                 "FROM metadata.api_keys WHERE project_id=%s AND key_type=%s ALLOW FILTERING")
             rows = session.execute(query, (project_id, key_category))
-    except BaseException:
+    except BaseException as e:
         logging.error(f"Error fetching project keys by category: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to fetch project keys"
-        )
+        ) from e
     keys = rows.all()
     if not keys:
         raise HTTPException(
@@ -88,7 +88,7 @@ def update_project_key(key_id: uuid.UUID, current_key_value: str) -> str:
         logging.error(f"Error updating project key: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to update project key")
+            detail="Failed to update project key") from e
 
 # Delete keys by category
 
@@ -110,7 +110,7 @@ def delete_key_by_value(key_id: uuid.UUID):
         logging.error(f"Error deleting key by value: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to delete project key")
+            detail="Failed to delete project key") from e
 
 # Get a project key by its value
 
@@ -126,7 +126,7 @@ def get_project_key_by_value(key_value: str, project_id: uuid.UUID):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to fetch project key"
-        )
+        ) from e
     if not key:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

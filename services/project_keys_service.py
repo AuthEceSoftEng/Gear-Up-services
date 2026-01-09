@@ -54,7 +54,6 @@ async def fetch_project_keys_by_category_service(
 
 
 async def regenerate_key_service(
-        organization_id: UUID,
         project_id: UUID,
         key_data: RegenerateKeyRequest) -> ProjectKeyResponse:
     existing_key = get_project_key_by_value(key_data.key_value, project_id)

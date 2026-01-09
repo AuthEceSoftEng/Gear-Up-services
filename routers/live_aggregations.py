@@ -3,7 +3,6 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException
-from config import settings
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
 from utilities.collection_utils import (
@@ -12,7 +11,12 @@ from utilities.collection_utils import (
 from utilities.flink_utilities import (
     generate_flink_script, deploy_flink_script
 )
-from dependencies import check_organization_exists, verify_api_key_access, check_project_exists, verify_master_access
+from dependencies import (
+    check_organization_exists,
+    verify_api_key_access,
+    check_project_exists,
+    verify_master_access
+)
 
 router = APIRouter(
     dependencies=[
@@ -22,7 +26,8 @@ TAG = "Live Aggregations"
 
 
 @router.post(
-    "/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/live-aggregation",
+    "/organizations/{organization_id}/projects/{project_id}/"
+    "collections/{collection_id}/live-aggregation",
     tags=[TAG],
     dependencies=[
         Depends(check_collection_exists),
@@ -31,14 +36,34 @@ async def create_live_aggregation(
     organization_id: uuid.UUID,
     project_id: uuid.UUID,
     collection_id: uuid.UUID,
-    attribute: str = Body(..., description="Collection's attribute to perform computation on"),
-    stat: str = Body(..., description="Statistical operation to perform", enum=["avg", "median", "max", "min", "sum", "count"]),
-    interval: str = Body(..., description="Time interval to group the data by (e.g., every_1_hour)"),
-    interval_type: str = Body(..., description="Type of the interval. Can be tumbling or sliding", enum=["tumbling", "sliding"]),
-    sliding_factor: Optional[int] = Body(None, description="Sliding factor for the interval, required if interval_type is sliding"),
-    group_by: Optional[str] = Body(None, description="Field to group the data by"),
-    order_by: Optional[str] = Body(None, description="Field to order the data by and the direction (asc or desc)"),
-    api_key: str = Depends(verify_api_key_access)
+    attribute: str = Body(
+        ..., description="Collection's attribute to perform computation on"
+    ),
+    stat: str = Body(
+        ...,
+        description="Statistical operation to perform",
+        enum=["avg", "median", "max", "min", "sum", "count"]
+    ),
+    interval: str = Body(
+        ..., description="Time interval to group the data by (e.g., every_1_hour)"
+    ),
+    interval_type: str = Body(
+        ...,
+        description="Type of the interval. Can be tumbling or sliding",
+        enum=["tumbling", "sliding"]
+    ),
+    sliding_factor: Optional[int] = Body(
+        None,
+        description="Sliding factor for the interval, required if interval_type is sliding"
+    ),
+    group_by: Optional[str] = Body(
+        None, description="Field to group the data by"
+    ),
+    order_by: Optional[str] = Body(
+        None,
+        description="Field to order the data by and the direction (asc or desc)"
+    ),
+    _api_key: str = Depends(verify_api_key_access)
 ):
     try:
         # Get names from IDs
@@ -52,8 +77,6 @@ async def create_live_aggregation(
 
         # Define topics
         topic_name = f"{organization_name}.{project_name}.{collection_name}"
-        sink_topic = (
-            f"{organization_name}.{project_name}.{collection_name}.{interval}.{stat}.{attribute}")
 
         # Parse and validate interval
         interval_parts = interval.split('_')
@@ -107,4 +130,4 @@ async def create_live_aggregation(
         raise HTTPException(
             status_code=500,
             detail=f"Failed to create live aggregation: {str(e)}"
-        )
+        ) from e

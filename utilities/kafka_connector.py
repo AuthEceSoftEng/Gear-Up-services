@@ -1,6 +1,6 @@
 from config import settings
 from confluent_kafka.admin import AdminClient
-from confluent_kafka import Producer, Consumer
+from confluent_kafka import Producer
 
 
 def get_kafka_admin_client():

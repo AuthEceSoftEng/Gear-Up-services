@@ -4,7 +4,6 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from dependencies import (
-    check_organization_exists,
     check_project_exists,
     get_organization_id,
     verify_api_key_access,
@@ -56,7 +55,9 @@ async def update_collection(
     collection_data: CollectionUpdateRequest
 ):
     organization_id = get_organization_id()
-    return await update_collection_service(organization_id, project_id, collection_id, collection_data)
+    return await update_collection_service(
+        organization_id, project_id, collection_id, collection_data
+    )
 
 # Delete a collection
 

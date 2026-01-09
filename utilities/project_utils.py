@@ -1,6 +1,5 @@
 import uuid
-from cassandra.cluster import Session
-from models.project_models import ProjectCreateRequest, ProjectResponse, ProjectUpdateRequest
+from models.project_models import ProjectCreateRequest, ProjectUpdateRequest
 from utilities.cassandra_connector import get_cassandra_session
 from utilities.organization_utils import get_organization_by_id
 
@@ -63,7 +62,11 @@ async def get_all_organization_projects_from_db(organization_id: uuid.UUID):
 
 def get_project_by_id(project_id: uuid.UUID, organization_id: uuid.UUID):
 
-    query = "SELECT id, project_name, description, tags, creation_date, organization_id FROM project WHERE id=%s AND organization_id=%s LIMIT 1 ALLOW FILTERING"
+    query = (
+        "SELECT id, project_name, description, tags, creation_date, "
+        "organization_id FROM project WHERE id=%s AND organization_id=%s "
+        "LIMIT 1 ALLOW FILTERING"
+    )
     return session.execute(query, (project_id, organization_id)).one()
 
 

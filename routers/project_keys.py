@@ -35,7 +35,6 @@ async def create_project_key(
     project_id: uuid.UUID,
     key_data: ProjectKeyCreateRequest
 ):
-    organization_id = get_organization_id()
     return await create_project_key_service(project_id, key_data)
 
 # Fetch project keys by category or all
@@ -53,7 +52,6 @@ async def fetch_project_keys_by_category(
             "master",
             "all"]),
 ):
-    organization_id = get_organization_id()
     return await fetch_project_keys_by_category_service(project_id, key_category)
 
 # Regenerate a project key by providing the key value in the body
@@ -65,8 +63,7 @@ async def regenerate_project_key(
     project_id: uuid.UUID,
     key_data: BaseKeyModel,
 ):
-    organization_id = get_organization_id()
-    return await regenerate_key_service(organization_id, project_id, key_data)
+    return await regenerate_key_service(project_id, key_data)
 
 # Delete keys by category (query parameter)
 
@@ -76,7 +73,6 @@ async def delete_keys_by_category(
     project_id: uuid.UUID,
     key_category: str = Query(..., enum=["read", "write", "master", "all"])
 ):
-    organization_id = get_organization_id()
     return await delete_keys_by_category_service(project_id, key_category)
 
 # Delete a key by providing the key value in the body
@@ -87,5 +83,4 @@ async def delete_key_by_value(
     project_id: uuid.UUID,
     key_data: BaseKeyModel
 ):
-    organization_id = get_organization_id()
     return await delete_key_by_value_service(project_id, key_data)
