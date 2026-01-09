@@ -12,7 +12,7 @@ from config import settings
 from dependencies import (
     check_project_exists,
     get_organization_id,
-    verify_endpoint_access,
+    verify_write_access,
 )
 from utilities.collection_utils import check_collection_exists, fetch_collection_schema, get_collection_by_id
 from utilities.organization_utils import get_organization_by_id
@@ -131,7 +131,7 @@ def validate_message_against_simple_schema(
     tags=[TAG],
     dependencies=[
         Depends(check_collection_exists),
-        Depends(verify_endpoint_access)])
+        Depends(verify_write_access)])
 async def send_data_to_collection(
     project_id: uuid.UUID,
     collection_id: uuid.UUID,

@@ -9,6 +9,7 @@ import uuid
 from datetime import timedelta
 from typing import List, Optional
 
+import numpy as np
 import pandas as pd
 from fastapi import Depends, HTTPException, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, OAuth2PasswordBearer
@@ -216,6 +217,36 @@ def verify_master_access(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="No credentials provided"
     )
+
+
+def verify_write_access(
+        project_id: uuid.UUID,
+        jwt_token: Optional[str] = Depends(oauth2_scheme),
+        api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)
+):
+    """Verify write-level access to a project.
+    
+    Args:
+        project_id: The project UUID being accessed.
+        jwt_token: Optional JWT token.
+        api_key: Optional API key.
+        
+    Returns:
+        Authentication result.
+        
+    Raises:
+        HTTPException: If no valid write credentials provided.
+    """
+    if jwt_token:
+        return verify_user_belongs_to_organization(
+            get_current_user_from_jwt(jwt_token))
+    if api_key:
+        return verify_api_key_access(project_id, ['write', 'master'], api_key)
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="No credentials provided"
+    )
+
 
 def verify_api_key_access(
         project_id: uuid.UUID,
@@ -535,7 +566,6 @@ def aggregate_data(
     # Round the values to 3 decimal places
     grouped[f"{stat}_{attribute}"] = grouped[f"{stat}_{attribute}"].round(3)
 
-    import numpy as np
     # Replace NaN and infinite values with None for JSON serialization
     grouped = grouped.replace([float('inf'), float(
         '-inf'), np.inf, -np.inf, np.nan, pd.NA], None)

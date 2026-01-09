@@ -13,7 +13,7 @@ from dependencies import (
     generate_filter_condition, aggregate_data, get_organization_id
 )
 from dependencies import (
-     check_project_exists,verify_endpoint_access
+     check_project_exists, verify_write_access
 )
 from utilities.collection_utils import check_collection_exists
 from utilities.cassandra_connector import get_cassandra_session
@@ -28,7 +28,7 @@ TAG = "Get Data Statistics"
     tags=[TAG],
     dependencies=[
         Depends(check_collection_exists),
-        Depends(verify_endpoint_access)])
+        Depends(verify_write_access)])
 async def get_collection_statistics(
     project_id: uuid.UUID,
     collection_id: uuid.UUID,

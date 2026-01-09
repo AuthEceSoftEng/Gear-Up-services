@@ -12,7 +12,7 @@ from dependencies import (
     check_project_exists,
     generate_filter_condition,
     get_organization_id,
-    verify_endpoint_access,
+    verify_write_access,
 )
 from utilities.cassandra_connector import get_cassandra_session
 from utilities.collection_utils import check_collection_exists, get_collection_by_id, unflatten_data
@@ -44,7 +44,7 @@ class OrderBy(BaseModel):
     tags=[TAG],
     dependencies=[
         Depends(check_collection_exists),
-        Depends(verify_endpoint_access)])
+        Depends(verify_write_access)])
 async def get_data_from_collection(
     project_id: uuid.UUID,
     collection_id: uuid.UUID,
