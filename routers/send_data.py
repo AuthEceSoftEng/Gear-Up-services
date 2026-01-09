@@ -10,12 +10,9 @@ import jsonschema
 
 from config import settings
 from dependencies import (
-    check_organization_exists,
     check_project_exists,
     get_organization_id,
-    verify_api_key_access,
     verify_endpoint_access,
-    verify_write_access
 )
 from utilities.collection_utils import check_collection_exists, fetch_collection_schema, get_collection_by_id
 from utilities.organization_utils import get_organization_by_id

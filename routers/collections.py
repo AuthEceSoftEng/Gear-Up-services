@@ -1,12 +1,19 @@
+"""Collection management endpoints.
+
+This module provides API endpoints for creating, updating, deleting,
+and retrieving collections within projects.
+"""
+
 import uuid
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends
 
 from dependencies import (
     check_project_exists,
     get_organization_id,
-    verify_endpoint_access
+    verify_endpoint_access,
+    verify_master_access
 )
 from models.collection_models import (
     CollectionCreateRequest,
@@ -37,6 +44,15 @@ async def create_collection(
     project_id: uuid.UUID,
     collection_data: CollectionCreateRequest,
 ):
+    """Create a new collection in a project.
+    
+    Args:
+        project_id: UUID of the project.
+        collection_data: Collection creation request with name, description, tags, and schema.
+        
+    Returns:
+        Created collection information.
+    """
     organization_id = get_organization_id()
     return await create_collection_service(organization_id, project_id, collection_data)
 
@@ -52,6 +68,16 @@ async def update_collection(
     collection_id: uuid.UUID,
     collection_data: CollectionUpdateRequest
 ):
+    """Update an existing collection.
+    
+    Args:
+        project_id: UUID of the project.
+        collection_id: UUID of the collection to update.
+        collection_data: Collection update request with new description and/or tags.
+        
+    Returns:
+        Updated collection information.
+    """
     organization_id = get_organization_id()
     return await update_collection_service(
         organization_id, project_id, collection_id, collection_data
@@ -70,6 +96,15 @@ async def delete_collection(
     project_id: uuid.UUID,
     collection_id: uuid.UUID
 ):
+    """Delete a collection.
+    
+    Args:
+        project_id: UUID of the project.
+        collection_id: UUID of the collection to delete.
+        
+    Returns:
+        Success message.
+    """
     organization_id = get_organization_id()
     return await delete_collection_service(organization_id, project_id, collection_id)
 
@@ -85,6 +120,14 @@ async def delete_collection(
 async def get_all_collections(
     project_id: uuid.UUID
 ):
+    """Retrieve all collections in a project.
+    
+    Args:
+        project_id: UUID of the project.
+        
+    Returns:
+        List of all collections in the project.
+    """
     organization_id = get_organization_id()
     return await get_all_collections_service(organization_id, project_id)
 
@@ -100,5 +143,14 @@ async def get_collection_info(
     project_id: uuid.UUID,
     collection_id: uuid.UUID
 ):
+    """Retrieve information for a specific collection.
+    
+    Args:
+        project_id: UUID of the project.
+        collection_id: UUID of the collection.
+        
+    Returns:
+        Collection information.
+    """
     organization_id = get_organization_id()
     return await get_collection_info_service(organization_id, project_id, collection_id)

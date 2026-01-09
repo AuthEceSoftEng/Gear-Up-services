@@ -1,9 +1,14 @@
+"""Main FastAPI application entry point.
+
+This module initializes the FastAPI application and registers all routers
+for the Nostradamus IoTO API platform.
+"""
 
 from fastapi import FastAPI
+from config import settings
 from routers import (
-    auth, organization, users, project, project_keys, collections,
-    send_data, get_data, get_data_stats, get_live_data,
-    live_aggregations, delete_data, collection_keys
+    auth, organization, project, project_keys, collections,
+    send_data, get_data, get_data_stats, delete_data, 
 )
 app = FastAPI(
     title=settings.app_name,

@@ -9,13 +9,10 @@ from pydantic import BaseModel
 
 from config import settings
 from dependencies import (
-    check_organization_exists,
     check_project_exists,
     generate_filter_condition,
     get_organization_id,
-    verify_api_key_access,
     verify_endpoint_access,
-    verify_write_access
 )
 from utilities.cassandra_connector import get_cassandra_session
 from utilities.collection_utils import check_collection_exists, get_collection_by_id, unflatten_data

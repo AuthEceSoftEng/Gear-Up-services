@@ -1,3 +1,9 @@
+"""Live data aggregation endpoints.
+
+This module provides API endpoints for creating and managing live data
+aggregations using Apache Flink.
+"""
+
 import os
 import uuid
 from typing import Optional

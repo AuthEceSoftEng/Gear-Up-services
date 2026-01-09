@@ -1,6 +1,12 @@
+"""Collection key statistics endpoints.
+
+This module provides API endpoints for retrieving statistics about specific
+keys (stations) within collections.
+"""
+
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from utilities.project_utils import get_project_by_id
 from utilities.organization_utils import get_organization_by_id
 from utilities.collection_utils import get_collection_by_id, check_collection_exists

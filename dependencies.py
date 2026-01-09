@@ -1,4 +1,8 @@
-# app/dependencies.py
+"""FastAPI dependency injection functions.
+
+This module provides dependency functions for authentication, authorization,
+and validation of organizations, projects, and collections across the API.
+"""
 
 import re
 import uuid
@@ -28,6 +32,17 @@ def get_organization_id() -> uuid.UUID:
 
 
 def get_current_user_from_jwt(token: str = Depends(oauth2_scheme)):
+    """Extract and verify user from JWT token.
+    
+    Args:
+        token: JWT token from OAuth2 scheme.
+        
+    Returns:
+        User object from database.
+        
+    Raises:
+        HTTPException: If token is invalid or user not found.
+    """
     if token is not None:
         username = verify_jwt_token(token)
         user = get_user_by_username(username)
@@ -43,6 +58,18 @@ def get_current_user_from_jwt(token: str = Depends(oauth2_scheme)):
 
 
 def validate_api_key(api_key: str, project_id: uuid.UUID):
+    """Validate API key against the database.
+    
+    Args:
+        api_key: The API key to validate.
+        project_id: The project UUID to validate against.
+        
+    Returns:
+        Tuple of (key_type, project_id) if valid.
+        
+    Raises:
+        HTTPException: If API key is invalid.
+    """
     print(f"Validating API key: {api_key} for project: {project_id}")
     query = (
         "SELECT key_type, project_id FROM api_keys "
@@ -64,6 +91,20 @@ def check_api_key(
         key_project_id: uuid.UUID,
         project_id: uuid.UUID,
         accepted_roles: List[str]):
+    """Check if API key has appropriate permissions for project access.
+    
+    Args:
+        key_type: The type of the API key (read/write/master).
+        key_project_id: The project ID associated with the key.
+        project_id: The project ID being accessed.
+        accepted_roles: List of acceptable key types.
+        
+    Returns:
+        True if access is granted.
+        
+    Raises:
+        HTTPException: If access is denied.
+    """
     if project_id != key_project_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -79,6 +120,17 @@ def check_api_key(
 def verify_superadmin(
     current_user: dict = Depends(get_current_user_from_jwt)
 ):
+    """Verify that the current user has superadmin privileges.
+    
+    Args:
+        current_user: The current authenticated user.
+        
+    Returns:
+        The current user if they are a superadmin.
+        
+    Raises:
+        HTTPException: If user lacks superadmin privileges.
+    """
     if current_user.role != "superadmin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -90,6 +142,17 @@ def verify_superadmin(
 def verify_user_belongs_to_organization(
     current_user: dict = Depends(get_current_user_from_jwt)
 ):
+    """Verify user belongs to the organization or is a superadmin.
+    
+    Args:
+        current_user: The current authenticated user.
+        
+    Returns:
+        The current user if authorized.
+        
+    Raises:
+        HTTPException: If user doesn't have access to the organization.
+    """
     # Check if the user is a superadmin or belongs to the organization
     if current_user.role != "superadmin" and current_user.organization_id != get_organization_id():
         raise HTTPException(
@@ -103,6 +166,19 @@ def verify_endpoint_access(
         project_id: uuid.UUID,
         jwt_token: Optional[str] = Depends(oauth2_scheme),
         api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)):
+    """Verify access to an endpoint using either JWT or API key.
+    
+    Args:
+        project_id: The project UUID being accessed.
+        jwt_token: Optional JWT token.
+        api_key: Optional API key.
+        
+    Returns:
+        Authentication result.
+        
+    Raises:
+        HTTPException: If no valid credentials provided.
+    """
     roles = ['master', 'read', 'write']
     if jwt_token:
         return verify_user_belongs_to_organization(
@@ -120,6 +196,19 @@ def verify_master_access(
     jwt_token: Optional[str] = Depends(oauth2_scheme),
     api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)
 ):
+    """Verify master-level access to a project.
+    
+    Args:
+        project_id: The project UUID being accessed.
+        jwt_token: Optional JWT token.
+        api_key: Optional API key.
+        
+    Returns:
+        Authentication result.
+        
+    Raises:
+        HTTPException: If no valid master credentials provided.
+    """
     if jwt_token:
         return verify_user_belongs_to_organization(
             get_current_user_from_jwt(jwt_token))
@@ -130,28 +219,24 @@ def verify_master_access(
         detail="No credentials provided"
     )
 
-
-def verify_write_access(
-        organization_id: uuid.UUID,
-        project_id: uuid.UUID,
-        jwt_token: Optional[str] = Depends(oauth2_scheme),
-        api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)):
-    if jwt_token:
-        return verify_user_belongs_to_organization(
-            get_current_user_from_jwt(jwt_token))
-    elif api_key:
-        return verify_api_key_access(project_id, ['write', 'master'], api_key)
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="No credentials provided"
-    )
-
-
 def verify_api_key_access(
         project_id: uuid.UUID,
         roles: Optional[List[str]] = None,
         api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)
 ):
+    """Verify API key access with specific role requirements.
+    
+    Args:
+        project_id: The project UUID being accessed.
+        roles: List of acceptable API key roles (defaults to all).
+        api_key: The API key from request header.
+        
+    Returns:
+        True if API key is valid and has required permissions.
+        
+    Raises:
+        HTTPException: If API key is invalid or lacks permissions.
+    """
     if roles is None:
         roles = ['master', 'read', 'write']
     key_type, key_project_id = validate_api_key(api_key, project_id)
@@ -161,6 +246,17 @@ def verify_api_key_access(
 def contains_special_characters(
     s, allow_spaces=True, allow_underscores=True, allow_special_chars=True
 ):
+    """Check if a string contains special characters based on rules.
+    
+    Args:
+        s: String to validate.
+        allow_spaces: Whether to allow spaces.
+        allow_underscores: Whether to allow underscores.
+        allow_special_chars: Whether to allow special characters (except $).
+        
+    Returns:
+        True if invalid characters are found, False otherwise.
+    """
     if s.strip() == "":
         return True
 
@@ -188,6 +284,17 @@ def contains_special_characters(
 
 
 def check_organization_exists(organization_id: uuid.UUID):
+    """Verify that an organization exists in the database.
+    
+    Args:
+        organization_id: The organization UUID to check.
+        
+    Returns:
+        The organization object if found.
+        
+    Raises:
+        HTTPException: If organization not found.
+    """
     organization = get_organization_by_id(organization_id)
     if not organization:
         raise HTTPException(
@@ -199,6 +306,18 @@ def check_organization_exists(organization_id: uuid.UUID):
 def check_project_exists(
         project_id: uuid.UUID,
         organization_id: uuid.UUID = Depends(get_organization_id)):
+    """Verify that a project exists in the database.
+    
+    Args:
+        project_id: The project UUID to check.
+        organization_id: The organization UUID that owns the project.
+        
+    Returns:
+        The project object if found.
+        
+    Raises:
+        HTTPException: If project not found.
+    """
     project = get_project_by_id(project_id, organization_id)
     if not project:
         raise HTTPException(
@@ -208,6 +327,16 @@ def check_project_exists(
 
 
 def generate_filter_condition(prop_name, operator, prop_value):
+    """Generate a filter condition string for database queries.
+    
+    Args:
+        prop_name: Property name to filter on.
+        operator: Comparison operator (eq, ne, lt, gt, in, contains, etc.).
+        prop_value: Value or list of values to compare.
+        
+    Returns:
+        Filter condition string for query.
+    """
     if operator == "eq":
         if isinstance(prop_value, (int, float)):
             return f'"{prop_name}" = {prop_value}'
@@ -256,6 +385,20 @@ def get_interval_start(
         reference_time,
         interval_unit,
         interval_value=1):
+    """Calculate the start of an interval aligned to a reference time.
+    
+    Args:
+        timestamp: The timestamp to align.
+        reference_time: The reference point for interval alignment.
+        interval_unit: Unit of interval (minutes, hours, days, weeks, months).
+        interval_value: Number of units per interval.
+        
+    Returns:
+        The aligned interval start timestamp.
+        
+    Raises:
+        ValueError: If interval_unit is not supported.
+    """
     if interval_unit.lower() in ['minutes', 'minute']:
         # Align to the start of the minute interval from the reference point
         total_minutes_since_reference = int(
@@ -329,6 +472,19 @@ def aggregate_data(
         stat,
         attribute,
         group_by):
+    """Aggregate time-series data into intervals with statistics.
+    
+    Args:
+        data: List of data points to aggregate.
+        interval_value: Number of interval units.
+        interval_unit: Unit of time for intervals.
+        stat: Statistical function to apply (mean, sum, min, max, count).
+        attribute: Attribute name to aggregate.
+        group_by: Optional attribute to group by.
+        
+    Returns:
+        Aggregated data with interval timestamps and statistics.
+    """
     df = pd.DataFrame(data)
     df['timestamp'] = pd.to_datetime(df['timestamp'])
 

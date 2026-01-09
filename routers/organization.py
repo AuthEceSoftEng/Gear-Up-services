@@ -1,6 +1,13 @@
+"""Organization management endpoints.
+
+This module provides API endpoints for retrieving and updating organization information.
+"""
+
 from fastapi import APIRouter, Depends
 
 from dependencies import (
+    check_organization_exists,
+    get_organization_id,
     verify_user_belongs_to_organization
 )
 from models.organization_models import (
@@ -25,6 +32,11 @@ TAG = "Organization Management"
     dependencies=[Depends(verify_user_belongs_to_organization)]
 )
 async def get_organization_info():
+    """Retrieve information for the current organization.
+    
+    Returns:
+        Organization information.
+    """
     organization = check_organization_exists(get_organization_id())
     return await get_organization_info_service(organization)
 
@@ -35,5 +47,13 @@ async def get_organization_info():
 async def update_organization(
     data: OrganizationUpdateRequest
 ):
+    """Update the current organization.
+    
+    Args:
+        data: Organization update request with new description and/or tags.
+        
+    Returns:
+        Success message.
+    """
     organization_id = get_organization_id()
     return await update_organization_service(organization_id, data)

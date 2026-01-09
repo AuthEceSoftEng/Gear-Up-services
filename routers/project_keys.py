@@ -1,3 +1,9 @@
+"""Project API key management endpoints.
+
+This module provides API endpoints for creating, retrieving, regenerating,
+and deleting project API keys.
+"""
+
 import uuid
 from typing import List, Optional
 
@@ -5,7 +11,6 @@ from fastapi import APIRouter, Depends, Query
 
 from dependencies import (
     check_project_exists,
-    get_organization_id,
     verify_user_belongs_to_organization)
 from models.project_keys_models import (
     ProjectKeyCreateRequest,
@@ -34,6 +39,15 @@ async def create_project_key(
     project_id: uuid.UUID,
     key_data: ProjectKeyCreateRequest
 ):
+    """Create a new API key for a project.
+    
+    Args:
+        project_id: UUID of the project.
+        key_data: Request containing the key type.
+        
+    Returns:
+        The created API key information.
+    """
     return await create_project_key_service(project_id, key_data)
 
 # Fetch project keys by category or all
@@ -51,6 +65,15 @@ async def fetch_project_keys_by_category(
             "master",
             "all"]),
 ):
+    """Retrieve project API keys by category or all keys.
+    
+    Args:
+        project_id: UUID of the project.
+        key_category: Category of keys to fetch ('read', 'write', 'master', or 'all').
+        
+    Returns:
+        List of API key information.
+    """
     return await fetch_project_keys_by_category_service(project_id, key_category)
 
 # Regenerate a project key by providing the key value in the body
@@ -62,6 +85,15 @@ async def regenerate_project_key(
     project_id: uuid.UUID,
     key_data: BaseKeyModel,
 ):
+    """Regenerate an existing project API key.
+    
+    Args:
+        project_id: UUID of the project.
+        key_data: Model containing the key value to regenerate.
+        
+    Returns:
+        The newly generated API key information.
+    """
     return await regenerate_key_service(project_id, key_data)
 
 # Delete keys by category (query parameter)
@@ -72,6 +104,15 @@ async def delete_keys_by_category(
     project_id: uuid.UUID,
     key_category: str = Query(..., enum=["read", "write", "master", "all"])
 ):
+    """Delete all project API keys of a specific category.
+    
+    Args:
+        project_id: UUID of the project.
+        key_category: Category of keys to delete.
+        
+    Returns:
+        Success message.
+    """
     return await delete_keys_by_category_service(project_id, key_category)
 
 # Delete a key by providing the key value in the body
@@ -82,4 +123,13 @@ async def delete_key_by_value(
     project_id: uuid.UUID,
     key_data: BaseKeyModel
 ):
+    """Delete a specific project API key.
+    
+    Args:
+        project_id: UUID of the project.
+        key_data: Model containing the key value to delete.
+        
+    Returns:
+        Success message.
+    """
     return await delete_key_by_value_service(project_id, key_data)

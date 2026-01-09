@@ -1,4 +1,8 @@
-# app/utilities/cassandra.py
+"""Cassandra database connection management.
+
+This module provides a configured Cassandra session for database operations
+with the metadata keyspace.
+"""
 
 from cassandra.cluster import Cluster, ExecutionProfile, EXEC_PROFILE_DEFAULT
 from cassandra.policies import DCAwareRoundRobinPolicy, RetryPolicy
@@ -6,6 +10,11 @@ from config import settings
 
 
 def get_cassandra_session():
+    """Create and return a configured Cassandra database session.
+    
+    Returns:
+        Configured Cassandra session connected to the metadata keyspace.
+    """
     # Replace with your actual datacenter name
     execution_profile = ExecutionProfile(
         load_balancing_policy=DCAwareRoundRobinPolicy(local_dc='datacenter1'),

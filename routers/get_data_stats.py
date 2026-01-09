@@ -13,8 +13,7 @@ from dependencies import (
     generate_filter_condition, aggregate_data, get_organization_id
 )
 from dependencies import (
-    check_organization_exists, check_project_exists, verify_api_key_access,
-    verify_endpoint_access, verify_write_access
+     check_project_exists,verify_endpoint_access
 )
 from utilities.collection_utils import check_collection_exists
 from utilities.cassandra_connector import get_cassandra_session

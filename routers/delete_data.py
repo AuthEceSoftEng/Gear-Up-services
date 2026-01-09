@@ -1,8 +1,15 @@
+"""Data deletion endpoints.
+
+This module provides API endpoints for deleting data from collections
+based on time ranges and specific keys.
+"""
+
 import uuid
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel
 from utilities.project_utils import get_project_by_id
 from utilities.organization_utils import get_organization_by_id
 from utilities.collection_utils import get_collection_by_id, check_collection_exists
@@ -15,6 +22,13 @@ TAG = "Delete Data"
 
 
 class DeleteDataRequest(BaseModel):
+    """Request model for deleting data from a collection.
+    
+    Attributes:
+        key: Optional specific key to delete. If not provided, deletes all keys for the time period.
+        timestamp_from: Optional start timestamp for deletion range.
+        timestamp_to: Optional end timestamp for deletion range.
+    """
     # Optional: if not provided, delete all keys for the time period
     key: Optional[str] = None
     timestamp_from: Optional[str] = None

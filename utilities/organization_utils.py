@@ -1,3 +1,9 @@
+"""Organization database utility functions.
+
+This module provides utility functions for CRUD operations on organizations
+in the Cassandra database.
+"""
+
 import uuid
 from typing import List
 
@@ -9,6 +15,12 @@ session = get_cassandra_session()
 
 
 async def insert_organization(org_id, data):
+    """Insert a new organization into the database.
+    
+    Args:
+        org_id: UUID for the new organization.
+        data: OrganizationCreateRequest with organization details.
+    """
     session.execute(
         """
         INSERT INTO organization (id, organization_name, description, creation_date, tags)
@@ -21,6 +33,14 @@ async def insert_organization(org_id, data):
 
 
 def get_organization_by_id(org_id):
+    """Retrieve an organization by its ID.
+    
+    Args:
+        org_id: UUID of the organization.
+        
+    Returns:
+        Organization record from database.
+    """
     query = (
         "SELECT id, organization_name, description, creation_date, tags "
         "FROM organization WHERE id=%s LIMIT 1"
@@ -34,6 +54,19 @@ async def update_organization_in_db(
         org_id: uuid.UUID,
         description: str = None,
         tags: List[str] = None):
+    """Update organization details in the database.
+    
+    Args:
+        org_id: UUID of the organization to update.
+        description: New description (optional).
+        tags: New tags list (optional).
+        
+    Returns:
+        Success message dictionary.
+        
+    Raises:
+        ValueError: If no fields provided for update.
+    """
     update_fields = []
     update_values = []
 
@@ -58,6 +91,11 @@ async def update_organization_in_db(
 
 
 async def delete_organization_from_db(org_id: uuid.UUID):
+    """Delete an organization from the database.
+    
+    Args:
+        org_id: UUID of the organization to delete.
+    """
     query = "DELETE FROM organization WHERE id=%s"
     session.execute(query, (org_id,))
 
@@ -65,6 +103,11 @@ async def delete_organization_from_db(org_id: uuid.UUID):
 
 
 async def create_keyspace_in_db(organization_name: str):
+    """Create a Cassandra keyspace for an organization.
+    
+    Args:
+        organization_name: Name of the organization (spaces will be replaced with underscores).
+    """
     # Transform organization name: replace spaces with underscores
     keyspace_name = organization_name.replace(" ", "_")
 
@@ -88,6 +131,11 @@ async def create_keyspace_in_db(organization_name: str):
 
 
 async def delete_keyspace_in_db(organization_name: str):
+    """Delete a Cassandra keyspace for an organization.
+    
+    Args:
+        organization_name: Name of the organization (spaces will be replaced with underscores).
+    """
     # Transform organization name: replace spaces with underscores
     keyspace_name = organization_name.replace(" ", "_")
 
@@ -101,6 +149,11 @@ async def delete_keyspace_in_db(organization_name: str):
 
 
 async def get_all_organizations_from_db():
+    """Retrieve all organizations from the database.
+    
+    Returns:
+        List of all organization records.
+    """
     query = "SELECT id, organization_name, description, creation_date, tags FROM organization"
     organizations = session.execute(query).all()
     return organizations
@@ -109,6 +162,14 @@ async def get_all_organizations_from_db():
 
 
 async def get_organization_by_name(organization_name: str):
+    """Retrieve an organization by its name.
+    
+    Args:
+        organization_name: Name of the organization to find.
+        
+    Returns:
+        Organization record with matching name.
+    """
     query = "SELECT id FROM organization WHERE organization_name=%s LIMIT 1 ALLOW FILTERING"
     result = session.execute(query, (organization_name,)).one()
     return result

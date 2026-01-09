@@ -1,3 +1,10 @@
+"""Application configuration settings.
+
+This module defines the application settings including JWT configuration,
+Kafka brokers, Cassandra connection details, and other environment-specific
+configurations.
+"""
+
 import os
 
 from dotenv import load_dotenv
@@ -8,6 +15,11 @@ load_dotenv()
 
 
 class Settings(BaseSettings):
+    """Application configuration settings.
+    
+    Contains all environment-based configuration including JWT settings,
+    Kafka brokers, Cassandra connection details, and application metadata.
+    """
     app_name: str = os.getenv("APP_NAME", "services")
     environment: str = os.getenv(
         "ENVIRONMENT",
@@ -44,3 +56,4 @@ class Settings(BaseSettings):
 
 # Instantiate and use the settings
 settings = Settings()
+"""Global application settings instance."""

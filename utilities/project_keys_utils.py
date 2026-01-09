@@ -1,3 +1,9 @@
+"""Project API key utility functions.
+
+This module provides utility functions for generating, managing, and validating
+project API keys for authentication and authorization.
+"""
+
 import hashlib
 import logging
 import uuid
@@ -14,6 +20,15 @@ session: Session = get_cassandra_session()
 
 
 def generate_key(project_id: uuid.UUID, key_type: str) -> str:
+    """Generate a unique API key for a project.
+    
+    Args:
+        project_id: UUID of the project.
+        key_type: Type of the key (read/write/master).
+        
+    Returns:
+        SHA256 hash of project_id, key_type, and random UUID.
+    """
     return hashlib.sha256(
         f"{project_id}-{key_type}-{uuid.uuid4()}".encode()).hexdigest()
 
@@ -21,6 +36,18 @@ def generate_key(project_id: uuid.UUID, key_type: str) -> str:
 
 
 def insert_project_key(project_id: uuid.UUID, key_type: str) -> str:
+    """Create and insert a new project API key.
+    
+    Args:
+        project_id: UUID of the project.
+        key_type: Type of the key (read/write/master).
+        
+    Returns:
+        The generated API key string.
+        
+    Raises:
+        HTTPException: If key creation fails.
+    """
     try:
         key_value = generate_key(project_id, key_type)
         key_id = uuid.uuid4()
@@ -44,6 +71,18 @@ def insert_project_key(project_id: uuid.UUID, key_type: str) -> str:
 
 
 def fetch_project_keys_by_category(project_id: uuid.UUID, key_category: str):
+    """Retrieve project API keys by category or all keys.
+    
+    Args:
+        project_id: UUID of the project.
+        key_category: Category of keys to fetch ('all', 'read', 'write', 'master').
+        
+    Returns:
+        List of matching API key records.
+        
+    Raises:
+        HTTPException: If query fails or no keys found.
+    """
     try:
         if key_category == "all":
             query = (
@@ -73,6 +112,18 @@ def fetch_project_keys_by_category(project_id: uuid.UUID, key_category: str):
 
 
 def update_project_key(key_id: uuid.UUID, current_key_value: str) -> str:
+    """Regenerate a project API key.
+    
+    Args:
+        key_id: UUID of the key to regenerate.
+        current_key_value: Current key value for reference.
+        
+    Returns:
+        The newly generated API key string.
+        
+    Raises:
+        HTTPException: If key update fails.
+    """
     try:
         new_key_value = generate_key(key_id, current_key_value)
 
@@ -94,6 +145,15 @@ def update_project_key(key_id: uuid.UUID, current_key_value: str) -> str:
 
 
 def delete_keys_by_category(project_id: uuid.UUID, key_category: str):
+    """Delete all project keys of a specific category.
+    
+    Args:
+        project_id: UUID of the project.
+        key_category: Category of keys to delete.
+        
+    Returns:
+        Success message dictionary.
+    """
     removing_keys = fetch_project_keys_by_category(project_id, key_category)
     for key in removing_keys:
         delete_key_by_value(key.id)
@@ -103,6 +163,14 @@ def delete_keys_by_category(project_id: uuid.UUID, key_category: str):
 
 
 def delete_key_by_value(key_id: uuid.UUID):
+    """Delete a specific project API key by its ID.
+    
+    Args:
+        key_id: UUID of the key to delete.
+        
+    Raises:
+        HTTPException: If deletion fails.
+    """
     try:
         delete_query = "DELETE FROM metadata.api_keys WHERE id=%s"
         session.execute(delete_query, (key_id,))
@@ -116,6 +184,18 @@ def delete_key_by_value(key_id: uuid.UUID):
 
 
 def get_project_key_by_value(key_value: str, project_id: uuid.UUID):
+    """Retrieve a project API key by its value.
+    
+    Args:
+        key_value: The API key string to find.
+        project_id: UUID of the project.
+        
+    Returns:
+        API key record from database.
+        
+    Raises:
+        HTTPException: If key not found or query fails.
+    """
     try:
         query = (
             "SELECT id, api_key, key_type, project_id, created_at "

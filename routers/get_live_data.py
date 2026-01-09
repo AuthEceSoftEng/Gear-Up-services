@@ -1,3 +1,9 @@
+"""Collection live data retrieval endpoints.
+
+This module provides API endpoints for retrieving real-time data from collections
+using Docker containers.
+"""
+
 import uuid
 
 import docker
@@ -35,6 +41,20 @@ async def start_live_data_consumer(
     collection_id: uuid.UUID,
     api_key: str = Depends(verify_api_key_access)
 ):
+    """Start a Docker container to consume live data from a collection.
+    
+    Args:
+        organization_id: UUID of the organization.
+        project_id: UUID of the project.
+        collection_id: UUID of the collection.
+        api_key: Validated API key.
+        
+    Returns:
+        Success message with container information.
+        
+    Raises:
+        HTTPException: If container fails to start.
+    """
     try:
         # Get names from IDs
         organization = get_organization_by_id(organization_id)
@@ -91,6 +111,20 @@ async def stop_live_data_consumer(
     collection_id: uuid.UUID,
     api_key: str = Depends(verify_api_key_access)
 ):
+    """Stop and remove the Docker container consuming live data.
+    
+    Args:
+        organization_id: UUID of the organization.
+        project_id: UUID of the project.
+        collection_id: UUID of the collection.
+        api_key: Validated API key.
+        
+    Returns:
+        Success message.
+        
+    Raises:
+        HTTPException: If container stop/removal fails.
+    """
     try:
         # Get names from IDs
         organization = get_organization_by_id(organization_id)
