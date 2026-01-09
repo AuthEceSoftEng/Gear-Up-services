@@ -7,8 +7,13 @@ from datetime import datetime
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
 from utilities.collection_utils import get_collection_by_id
-from dependencies import generate_filter_condition, aggregate_data, get_organization_id
-from dependencies import check_organization_exists, check_project_exists, verify_api_key_access, verify_endpoint_access, verify_write_access
+from dependencies import (
+    generate_filter_condition, aggregate_data, get_organization_id
+)
+from dependencies import (
+    check_organization_exists, check_project_exists, verify_api_key_access,
+    verify_endpoint_access, verify_write_access
+)
 from utilities.collection_utils import check_collection_exists
 from utilities.cassandra_connector import get_cassandra_session
 session = get_cassandra_session()
@@ -16,9 +21,11 @@ session = get_cassandra_session()
 router = APIRouter(dependencies=[Depends(check_project_exists)])
 TAG = "Get Data Statistics"
 
-@router.get("/projects/{project_id}/collections/{collection_id}/statistics", 
-            tags=[TAG], 
-            dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)])
+@router.get(
+    "/projects/{project_id}/collections/{collection_id}/statistics",
+    tags=[TAG],
+    dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)]
+)
 async def get_collection_statistics(
     project_id: uuid.UUID,
     collection_id: uuid.UUID,
@@ -37,7 +44,9 @@ async def get_collection_statistics(
     organization = get_organization_by_id(organization_id)
     organization_name = organization.organization_name
     project_name = get_project_by_id(project_id, organization_id).project_name
-    collection_name = get_collection_by_id(collection_id, project_id, organization_id).collection_name
+    collection_name = get_collection_by_id(
+        collection_id, project_id, organization_id
+    ).collection_name
 
     # For the actual query, use proper quoting for case sensitivity
     keyspace_name = f'"{organization_name}"'
@@ -64,19 +73,26 @@ async def get_collection_statistics(
                     if f['operator'] == "or":
                         or_conditions = []
                         for operand in f["operands"]:
-                            filter_condition = generate_filter_condition(operand["property_name"], operand["operator"], operand["property_value"])
+                            filter_condition = generate_filter_condition(
+                                operand["property_name"], operand["operator"],
+                                operand["property_value"]
+                            )
                             if filter_condition:
                                 or_conditions.append(filter_condition)
                         if or_conditions:
                             conditions.append(f"({' OR '.join(or_conditions)})")
                     else:
-                        filter_condition = generate_filter_condition(f['property_name'], f['operator'], f['property_value'])
+                        filter_condition = generate_filter_condition(
+                            f['property_name'], f['operator'], f['property_value']
+                        )
                         if filter_condition:
                             conditions.append(filter_condition)
             
             # Add time conditions
             if start_time and end_time:
-                conditions.append(f'"timestamp" >= \'{start_time}\' AND "timestamp" <= \'{end_time}\'')
+                conditions.append(
+                    f'"timestamp" >= \'{start_time}\' AND "timestamp" <= \'{end_time}\''
+                )
             elif start_time:
                 conditions.append(f'"timestamp" >= \'{start_time}\'')
             elif end_time:
@@ -97,7 +113,11 @@ async def get_collection_statistics(
             
             for row in results:
                 # Handle column name conversion
-                column_name = attribute.replace('-', '_').replace('@', '_').replace('%', '').replace('.', '_').replace('/', '_').replace(':', '_').replace(' ', '_').replace('$', '_')
+                column_name = (
+                    attribute.replace('-', '_').replace('@', '_').replace('%', '')
+                    .replace('.', '_').replace('/', '_').replace(':', '_')
+                    .replace(' ', '_').replace('$', '_')
+                )
                 value = getattr(row, column_name)
                 key = row.key
                 timestamp = row.timestamp
@@ -168,13 +188,17 @@ async def get_collection_statistics(
 
     # For regular statistics, attribute is required
     if not attribute:
-        raise HTTPException(status_code=422, detail="Attribute is required for non-distinct statistics")
+        raise HTTPException(
+            status_code=422, detail="Attribute is required for non-distinct statistics"
+        )
 
     # Get schema information
 
     # For regular statistics, attribute is required
     if not attribute:
-        raise HTTPException(status_code=422, detail="Attribute is required for non-distinct statistics")
+        raise HTTPException(
+            status_code=422, detail="Attribute is required for non-distinct statistics"
+        )
 
     # Get schema information
     schema_query = """
@@ -183,7 +207,9 @@ async def get_collection_statistics(
     WHERE keyspace_name=%s AND table_name=%s
     """
     # Try with exact case first
-    rows = session.execute(schema_query, (organization_name, f"{project_name}_{collection_name}"))
+    rows = session.execute(
+        schema_query, (organization_name, f"{project_name}_{collection_name}")
+    )
     schema = {row.column_name: row.type for row in rows}
 
     # If no schema found, try with lowercase as fallback
@@ -197,11 +223,17 @@ async def get_collection_statistics(
 
     # Validate attribute
     if attribute not in schema:
-        raise HTTPException(status_code=422, detail=f"Attribute '{attribute}' does not exist in the collection schema.")
+        raise HTTPException(
+            status_code=422,
+            detail=f"Attribute '{attribute}' does not exist in the collection schema."
+        )
     
     # Validate group_by if provided
     if group_by and group_by not in schema:
-        raise HTTPException(status_code=422, detail=f"Group by field '{group_by}' does not exist in the collection schema.")
+        raise HTTPException(
+            status_code=422,
+            detail=f"Group by field '{group_by}' does not exist in the collection schema."
+        )
     
     # Default group_by to 'key' if not provided
     final_group_by = group_by or 'key'
@@ -217,13 +249,18 @@ async def get_collection_statistics(
             if f['operator'] == "or":
                 or_conditions = []
                 for operand in f["operands"]:
-                    filter_condition = generate_filter_condition(operand["property_name"], operand["operator"], operand["property_value"])
+                    filter_condition = generate_filter_condition(
+                        operand["property_name"], operand["operator"],
+                        operand["property_value"]
+                    )
                     if filter_condition:
                         or_conditions.append(filter_condition)
                 if or_conditions:
                     conditions.append(f"({' OR '.join(or_conditions)})")
             else:
-                filter_condition = generate_filter_condition(f['property_name'], f['operator'], f['property_value'])
+                filter_condition = generate_filter_condition(
+                    f['property_name'], f['operator'], f['property_value']
+                )
                 if filter_condition:
                     conditions.append(filter_condition)
 
@@ -254,15 +291,17 @@ async def get_collection_statistics(
                 for schema_col in schema.keys():
                     # Convert schema column name to Python identifier format for comparison
                     # Replace all special characters with underscores (except % which gets removed)
-                    python_identifier = (schema_col
-                                       .replace('-', '_')
-                                       .replace('@', '_')
-                                       .replace('%', '')  # % gets completely removed, not replaced with _
-                                       .replace('.', '_')
-                                       .replace('/', '_')
-                                       .replace(':', '_')  # Add colon support
-                                       .replace(' ', '_')  # Add space support
-                                       .replace('$', '_'))
+                    python_identifier = (
+                        schema_col
+                        .replace('-', '_')
+                        .replace('@', '_')
+                        .replace('%', '')  # % gets completely removed, not replaced with _
+                        .replace('.', '_')
+                        .replace('/', '_')
+                        .replace(':', '_')  # Add colon support
+                        .replace(' ', '_')  # Add space support
+                        .replace('$', '_')
+                    )
                     if python_identifier == column_name:
                         original_name = schema_col
                         break
@@ -278,8 +317,12 @@ async def get_collection_statistics(
             _, every_n, units = interval.split('_')
             every_n = int(every_n)
             if units not in ["minutes", "hours", "days", "weeks", "months"]:
-                raise HTTPException(status_code=422, detail=f"The unit for the interval isn't supported")
-            aggregated_data = aggregate_data(results_list, every_n, units, stat, attribute, final_group_by)
+                raise HTTPException(
+                    status_code=422, detail=f"The unit for the interval isn't supported"
+                )
+            aggregated_data = aggregate_data(
+                results_list, every_n, units, stat, attribute, final_group_by
+            )
         else:
             aggregated_data = results_list
 

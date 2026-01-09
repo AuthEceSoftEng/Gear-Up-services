@@ -1,11 +1,18 @@
 
 from fastapi import FastAPI
-from routers import  auth, organization, users, project, project_keys, collections, send_data, get_data, get_data_stats, get_live_data, live_aggregations, delete_data
+from routers import (
+    auth, organization, users, project, project_keys, collections,
+    send_data, get_data, get_data_stats, get_live_data,
+    live_aggregations, delete_data
+)
 from config import settings
 app = FastAPI(
     title=settings.app_name,
     version="1.0.1",  # Change version here
-    description="The Nostradamus IoTO API provides endpoints for managing the Nostradamus IoTO platform.",
+    description=(
+        "The Nostradamus IoTO API provides endpoints for managing "
+        "the Nostradamus IoTO platform."
+    ),
 )
 
 #app.include_router(managerial.router)

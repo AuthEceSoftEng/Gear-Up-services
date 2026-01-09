@@ -47,7 +47,9 @@ async def regenerate_key_service(organization_id: UUID, project_id: UUID, key_da
     existing_key = get_project_key_by_value(key_data.key_value, project_id)
 
     if not existing_key:
-        raise HTTPException(status_code=404, detail="Key not found or doesn't belong to this project.")
+        raise HTTPException(
+            status_code=404, detail="Key not found or doesn't belong to this project."
+        )
     
     new_key_value = update_project_key(existing_key.id, key_data.key_value)
     return ProjectKeyResponse(
@@ -66,7 +68,9 @@ async def delete_key_by_value_service(project_id: UUID, key_data: DeleteKeyReque
     existing_key = get_project_key_by_value(key_data.key_value, project_id)
     
     if not existing_key:
-        raise HTTPException(status_code=404, detail="Key not found or doesn't belong to this project.")
+        raise HTTPException(
+            status_code=404, detail="Key not found or doesn't belong to this project."
+        )
     
     delete_key_by_value(existing_key.id)
     

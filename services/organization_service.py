@@ -16,8 +16,14 @@ from typing import List
 # Create organization service
 async def create_organization_service(data: OrganizationCreateRequest):
     # For organization names, keep strict validation (no special characters except underscore)
-    if contains_special_characters(data.organization_name, allow_spaces=False, allow_underscores=True, allow_special_chars=False):
-        raise HTTPException(status_code=400, detail="Invalid name format. Names can only contain latin letters, numbers, and underscores.")
+    if contains_special_characters(
+        data.organization_name, allow_spaces=False,
+        allow_underscores=True, allow_special_chars=False
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid name format. Names can only contain latin letters, numbers, and underscores."
+        )
     existing_org = await get_organization_by_name(data.organization_name)
     if existing_org:
         raise HTTPException(status_code=409, detail="Organization already exists")

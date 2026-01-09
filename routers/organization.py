@@ -6,8 +6,13 @@ from services.organization_service import (
     delete_organization_service,
     get_all_organizations_service
 )
-from dependencies import check_organization_exists, get_current_user_from_jwt, verify_superadmin, verify_user_belongs_to_organization, get_organization_id
-from models.organization_models import OrganizationCreateRequest, OrganizationUpdateRequest, OrganizationResponse
+from dependencies import (
+    check_organization_exists, get_current_user_from_jwt, verify_superadmin,
+    verify_user_belongs_to_organization, get_organization_id
+)
+from models.organization_models import (
+    OrganizationCreateRequest, OrganizationUpdateRequest, OrganizationResponse
+)
 import uuid
 from typing import List
 
@@ -15,7 +20,12 @@ router = APIRouter()
 TAG = "Organization Management"
 
 # GET: Get information of the current organization
-@router.get("/organization/nostradamus", tags=[TAG], response_model=OrganizationResponse, dependencies=[Depends(verify_user_belongs_to_organization)])
+@router.get(
+    "/organization/nostradamus",
+    tags=[TAG],
+    response_model=OrganizationResponse,
+    dependencies=[Depends(verify_user_belongs_to_organization)]
+)
 async def get_organization_info():
     organization = check_organization_exists(get_organization_id())
     return await get_organization_info_service(organization)

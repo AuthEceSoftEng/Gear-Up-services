@@ -48,7 +48,9 @@ async def delete_data_from_collection(
     # Get names from IDs
     organization_name = get_organization_by_id(organization_id).organization_name
     project_name = get_project_by_id(project_id, organization_id).project_name
-    collection_name = get_collection_by_id(collection_id, project_id, organization_id).collection_name
+    collection_name = get_collection_by_id(
+        collection_id, project_id, organization_id
+    ).collection_name
     
     # Form the keyspace and table names
     keyspace_name = f'"{organization_name}"'
@@ -67,12 +69,16 @@ async def delete_data_from_collection(
         ts_to = None
         if delete_request.timestamp_from:
             try:
-                ts_from = datetime.fromisoformat(delete_request.timestamp_from.replace('Z', '+00:00'))
+                ts_from = datetime.fromisoformat(
+                    delete_request.timestamp_from.replace('Z', '+00:00')
+                )
             except ValueError:
                 raise HTTPException(status_code=400, detail="Invalid timestamp_from format. Use ISO format.")
         if delete_request.timestamp_to:
             try:
-                ts_to = datetime.fromisoformat(delete_request.timestamp_to.replace('Z', '+00:00'))
+                ts_to = datetime.fromisoformat(
+                    delete_request.timestamp_to.replace('Z', '+00:00')
+                )
             except ValueError:
                 raise HTTPException(status_code=400, detail="Invalid timestamp_to format. Use ISO format.")
         
@@ -82,7 +88,10 @@ async def delete_data_from_collection(
             if not ts_from and not ts_to:
                 # Delete all data for this key across all days
                 # We need to select both day and key for DISTINCT to work with WHERE clause
-                days_query = f'SELECT DISTINCT "day", "key" FROM {keyspace_name}.{table_name} WHERE "key" = %s ALLOW FILTERING'
+                days_query = (
+                    f'SELECT DISTINCT "day", "key" FROM {keyspace_name}.{table_name} '
+                    f'WHERE "key" = %s ALLOW FILTERING'
+                )
                 days_result = session.execute(days_query, [delete_request.key])
                 days = [row.day for row in days_result]
                 
@@ -98,7 +107,10 @@ async def delete_data_from_collection(
                 
                 # Delete data for each day
                 for day in days:
-                    day_delete_query = f'DELETE FROM {keyspace_name}.{table_name} WHERE "day" = %s AND "key" = %s'
+                    day_delete_query = (
+                        f'DELETE FROM {keyspace_name}.{table_name} '
+                        f'WHERE "day" = %s AND "key" = %s'
+                    )
                     session.execute(day_delete_query, [day, delete_request.key])
             
             else:
@@ -120,7 +132,10 @@ async def delete_data_from_collection(
                 
                 time_where = " AND ".join(time_conditions)
                 # Use regular SELECT to get all matching records for this key
-                scan_query = f'SELECT "day", "key" FROM {keyspace_name}.{table_name} WHERE "key" = %s AND {time_where} ALLOW FILTERING'
+                scan_query = (
+                    f'SELECT "day", "key" FROM {keyspace_name}.{table_name} '
+                    f'WHERE "key" = %s AND {time_where} ALLOW FILTERING'
+                )
                 scan_result = session.execute(scan_query, time_params)
                 
                 # Extract unique days for this key
@@ -156,7 +171,9 @@ async def delete_data_from_collection(
                         day_params.append(ts_to)
                     
                     day_where_clause = " AND ".join(day_conditions)
-                    day_delete_query = f'DELETE FROM {keyspace_name}.{table_name} WHERE {day_where_clause}'
+                    day_delete_query = (
+                        f'DELETE FROM {keyspace_name}.{table_name} WHERE {day_where_clause}'
+                    )
                     session.execute(day_delete_query, day_params)
         
         else:
@@ -188,7 +205,10 @@ async def delete_data_from_collection(
             
             time_where = " AND ".join(time_conditions)
             # Use regular SELECT to get all matching records, then extract unique partitions
-            scan_query = f'SELECT "day", "key" FROM {keyspace_name}.{table_name} WHERE {time_where} ALLOW FILTERING'
+            scan_query = (
+                f'SELECT "day", "key" FROM {keyspace_name}.{table_name} '
+                f'WHERE {time_where} ALLOW FILTERING'
+            )
             scan_result = session.execute(scan_query, time_params)
             
             # Extract unique (day, key) combinations
@@ -224,7 +244,9 @@ async def delete_data_from_collection(
                     day_params.append(ts_to)
                 
                 day_where_clause = " AND ".join(day_conditions)
-                day_delete_query = f'DELETE FROM {keyspace_name}.{table_name} WHERE {day_where_clause}'
+                day_delete_query = (
+                    f'DELETE FROM {keyspace_name}.{table_name} WHERE {day_where_clause}'
+                )
                 session.execute(day_delete_query, day_params)
         
         return {

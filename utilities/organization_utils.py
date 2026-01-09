@@ -18,7 +18,10 @@ async def insert_organization(org_id, data):
 
 # Get an organization by its ID
 def get_organization_by_id(org_id):
-    query = "SELECT id, organization_name, description, creation_date, tags FROM organization WHERE id=%s LIMIT 1"
+    query = (
+        "SELECT id, organization_name, description, creation_date, tags "
+        "FROM organization WHERE id=%s LIMIT 1"
+    )
     return session.execute(query, (org_id,)).one()
 
 # Update an organization in the database
@@ -60,7 +63,10 @@ async def create_keyspace_in_db(organization_name: str):
     replication_strategy = {'class': 'SimpleStrategy', 'replication_factor': '2'}
     
     # Create the keyspace query
-    query = f"CREATE KEYSPACE IF NOT EXISTS {quoted_keyspace_name} WITH replication = {replication_strategy}"
+    query = (
+        f"CREATE KEYSPACE IF NOT EXISTS {quoted_keyspace_name} "
+        f"WITH replication = {replication_strategy}"
+    )
     session.execute(query)
 
 # Delete a keyspace from the database

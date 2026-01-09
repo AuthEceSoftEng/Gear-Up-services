@@ -1,5 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Body
-from dependencies import check_organization_exists, check_project_exists, verify_api_key_access, verify_endpoint_access, verify_write_access, get_organization_id
+from dependencies import (
+    check_organization_exists, check_project_exists, verify_api_key_access,
+    verify_endpoint_access, verify_write_access, get_organization_id
+)
 from utilities.collection_utils import check_collection_exists, get_collection_by_id
 from typing import List, Dict, Union
 from utilities.collection_utils import fetch_collection_schema
@@ -56,7 +59,9 @@ def convert_simple_schema_to_jsonschema(simple_schema: Dict[str, str]) -> Dict:
     }
 
 
-def validate_message_against_simple_schema(message: Dict, simple_schema: Dict[str, str]) -> tuple[bool, str]:
+def validate_message_against_simple_schema(
+    message: Dict, simple_schema: Dict[str, str]
+) -> tuple[bool, str]:
     """
     Validate message against simplified schema format
     """
@@ -108,7 +113,11 @@ def validate_message_against_simple_schema(message: Dict, simple_schema: Dict[st
     return len(errors) == 0, '; '.join(errors)
 
 
-@router.post("/projects/{project_id}/collections/{collection_id}/send_data", tags=[TAG], dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)])
+@router.post(
+    "/projects/{project_id}/collections/{collection_id}/send_data",
+    tags=[TAG],
+    dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)]
+)
 async def send_data_to_collection(
     project_id: uuid.UUID,
     collection_id: uuid.UUID,
@@ -131,7 +140,10 @@ async def send_data_to_collection(
     print(f"Schema for collection '{collection_name}': {schema}")
     
     if not schema:
-        raise HTTPException(status_code=400, detail=f"Collection '{collection_name}' does not have a defined schema")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Collection '{collection_name}' does not have a defined schema"
+        )
 
     # Format data as a list of messages
     if isinstance(data, Dict):

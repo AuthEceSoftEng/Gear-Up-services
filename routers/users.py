@@ -9,7 +9,10 @@ from services.user_service import (
 )
 from models.user_models import UserRequest, Username
 
-router = APIRouter(tags=["Organization User Management"], dependencies=[Depends(check_organization_exists)])
+router = APIRouter(
+    tags=["Organization User Management"],
+    dependencies=[Depends(check_organization_exists)]
+)
 
 
 @router.post("/organizations/{organization_id}/users")

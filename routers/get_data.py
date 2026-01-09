@@ -3,7 +3,10 @@ from utilities.project_utils import get_project_by_id
 from utilities.collection_utils import get_collection_by_id
 from utilities.cassandra_connector import get_cassandra_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Body
-from dependencies import check_organization_exists, check_project_exists, verify_api_key_access, verify_endpoint_access, verify_write_access, get_organization_id
+from dependencies import (
+    check_organization_exists, check_project_exists, verify_api_key_access,
+    verify_endpoint_access, verify_write_access, get_organization_id
+)
 from utilities.collection_utils import check_collection_exists, unflatten_data  # Add this import
 from typing import List, Dict, Union
 import uuid
@@ -55,7 +58,9 @@ async def get_data_from_collection(
     # Get names from IDs
     organization_name = get_organization_by_id(organization_id).organization_name
     project_name = get_project_by_id(project_id, organization_id).project_name
-    collection_name = get_collection_by_id(collection_id, project_id, organization_id).collection_name
+    collection_name = get_collection_by_id(
+        collection_id, project_id, organization_id
+    ).collection_name
     
     # Form the keyspace and table names
     keyspace_name = f'"{organization_name}"'
@@ -72,7 +77,9 @@ async def get_data_from_collection(
     print(f"Looking for schema with: keyspace={organization_name}, table={project_name}_{collection_name}")
     
     # IMPORTANT: For system_schema queries, Cassandra requires EXACT case matching
-    rows = session.execute(schema_query, (organization_name, f"{project_name}_{collection_name}"))
+    rows = session.execute(
+        schema_query, (organization_name, f"{project_name}_{collection_name}")
+    )
     schema = {row.column_name: row.type for row in rows}
     
     # If no schema found, try fallbacks with different case combinations
@@ -80,7 +87,9 @@ async def get_data_from_collection(
         print("No schema found with exact case, trying alternative cases...")
         
         # Try all lowercase
-        rows = session.execute(schema_query, (organization_name.lower(), f"{project_name.lower()}_{collection_name.lower()}"))
+        rows = session.execute(
+            schema_query, (organization_name.lower(), f"{project_name.lower()}_{collection_name.lower()}")
+        )
         schema = {row.column_name: row.type for row in rows}
         
         # If still empty, check if table exists at all
@@ -167,15 +176,17 @@ async def get_data_from_collection(
                 for schema_col in schema.keys():
                     # Convert schema column name to Python identifier format for comparison
                     # Replace all special characters with underscores (except % which gets removed)
-                    python_identifier = (schema_col
-                                       .replace('-', '_')
-                                       .replace('@', '_')
-                                       .replace('%', '')  # % gets completely removed, not replaced with _
-                                       .replace('.', '_')
-                                       .replace('/', '_')
-                                       .replace(':', '_')  # Add colon support
-                                       .replace(' ', '_')  # Add space support
-                                       .replace('$', '_'))
+                    python_identifier = (
+                        schema_col
+                        .replace('-', '_')
+                        .replace('@', '_')
+                        .replace('%', '')  # % gets completely removed, not replaced with _
+                        .replace('.', '_')
+                        .replace('/', '_')
+                        .replace(':', '_')  # Add colon support
+                        .replace(' ', '_')  # Add space support
+                        .replace('$', '_')
+                    )
                     if python_identifier == column_name:
                         original_name = schema_col
                         break

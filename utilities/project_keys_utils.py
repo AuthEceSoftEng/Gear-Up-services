@@ -22,7 +22,9 @@ def insert_project_key(project_id: uuid.UUID, key_type: str) -> str:
         INSERT INTO metadata.api_keys (id, api_key, created_at, key_type, project_id)
         VALUES (%s, %s, %s, %s, %s)
         """
-        session.execute(insert_query, (key_id, key_value, datetime.utcnow(), key_type, project_id))
+        session.execute(insert_query, (
+            key_id, key_value, datetime.utcnow(), key_type, project_id
+        ))
 
         return key_value
     except Exception as e:
@@ -33,14 +35,23 @@ def insert_project_key(project_id: uuid.UUID, key_type: str) -> str:
 def fetch_project_keys_by_category(project_id: uuid.UUID, key_category: str):
         try:
             if key_category == "all":
-                query = "SELECT id, api_key, key_type, created_at, project_id FROM metadata.api_keys WHERE project_id=%s ALLOW FILTERING"
+                query = (
+                    "SELECT id, api_key, key_type, created_at, project_id "
+                    "FROM metadata.api_keys WHERE project_id=%s ALLOW FILTERING"
+                )
                 rows = session.execute(query, (project_id,))
             else:
-                query = "SELECT id, api_key, key_type, created_at, project_id FROM metadata.api_keys WHERE project_id=%s AND key_type=%s ALLOW FILTERING"
+                query = (
+                    "SELECT id, api_key, key_type, created_at, project_id "
+                    "FROM metadata.api_keys WHERE project_id=%s AND key_type=%s ALLOW FILTERING"
+                )
                 rows = session.execute(query, (project_id, key_category))
         except:
             logging.error(f"Error fetching project keys by category: {e}")
-            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch project keys")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to fetch project keys"
+            )
         keys = rows.all()
         if not keys:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No keys found for the specified category")
@@ -54,7 +65,9 @@ def update_project_key(key_id: uuid.UUID, current_key_value: str) -> str:
         update_query = """
         UPDATE metadata.api_keys SET api_key=%s, created_at=%s WHERE id=%s
         """
-        session.execute(update_query, (new_key_value, datetime.utcnow(), key_id))
+        session.execute(update_query, (
+            new_key_value, datetime.utcnow(), key_id
+        ))
 
         return new_key_value
     except Exception as e:
@@ -80,11 +93,17 @@ def delete_key_by_value(key_id: uuid.UUID):
 # Get a project key by its value
 def get_project_key_by_value(key_value: str, project_id: uuid.UUID):
     try:
-        query = "SELECT id, api_key, key_type, project_id, created_at FROM metadata.api_keys WHERE api_key=%s and project_id=%s LIMIT 1 ALLOW FILTERING"
-        key = session.execute(query, (key_value,project_id)).one()
+        query = (
+            "SELECT id, api_key, key_type, project_id, created_at "
+            "FROM metadata.api_keys WHERE api_key=%s and project_id=%s LIMIT 1 ALLOW FILTERING"
+        )
+        key = session.execute(query, (key_value, project_id)).one()
     except Exception as e:
         logging.error(f"Error retrieving project key by value: {e}")
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to fetch project key")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to fetch project key"
+        )
     if not key:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Key not found")
     return key

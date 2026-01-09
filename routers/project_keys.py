@@ -11,11 +11,17 @@ from services.project_keys_service import (
     delete_keys_by_category_service,
     delete_key_by_value_service
 )
-from dependencies import verify_user_belongs_to_organization, check_project_exists, get_organization_id
+from dependencies import (
+    verify_user_belongs_to_organization, check_project_exists, get_organization_id
+)
 import uuid
 from typing import Optional, List
 
-router = APIRouter(dependencies=[Depends(check_project_exists), Depends(verify_user_belongs_to_organization)])
+router = APIRouter(
+    dependencies=[
+        Depends(check_project_exists), Depends(verify_user_belongs_to_organization)
+    ]
+)
 TAG = "Project Key Management"
 
 # Create a new project key

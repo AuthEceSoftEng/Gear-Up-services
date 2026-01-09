@@ -27,7 +27,9 @@ async def get_key_statistics(
     # Get names from IDs
     organization_name = get_organization_by_id(organization_id).organization_name
     project_name = get_project_by_id(project_id, organization_id).project_name
-    collection_name = get_collection_by_id(collection_id, project_id, organization_id).collection_name
+    collection_name = get_collection_by_id(
+        collection_id, project_id, organization_id
+    ).collection_name
     
     # Form the keyspace and table names
     keyspace_name = f'"{organization_name}"'

@@ -34,10 +34,13 @@ def get_current_user_from_jwt(token: str = Depends(oauth2_scheme)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No credentials provided")
 def validate_api_key(api_key: str, project_id: uuid.UUID):
     print(f"Validating API key: {api_key} for project: {project_id}")
-    query = "SELECT key_type, project_id FROM api_keys WHERE api_key=%s AND project_id=%s LIMIT 1 allow filtering"
+    query = (
+        "SELECT key_type, project_id FROM api_keys "
+        "WHERE api_key=%s AND project_id=%s LIMIT 1 allow filtering"
+    )
     session = get_cassandra_session()
     try:
-        key_data = session.execute(query, (api_key,project_id, )).one()
+        key_data = session.execute(query, (api_key, project_id)).one()
         if key_data:
             return key_data.key_type, key_data.project_id
     except:
@@ -47,9 +50,14 @@ def check_api_key(key_type: str, key_project_id: uuid.UUID, project_id: uuid.UUI
     if project_id != key_project_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You cannot access this project")
     if key_type not in accepted_roles:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Insufficient privileges to access this resource")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Insufficient privileges to access this resource"
+        )
     return True
-def verify_superadmin(current_user: dict = Depends(get_current_user_from_jwt)):
+def verify_superadmin(
+    current_user: dict = Depends(get_current_user_from_jwt)
+):
     if current_user.role != "superadmin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -84,9 +92,9 @@ def verify_endpoint_access(
         detail="No credentials provided"
         )
 def verify_master_access(
-        project_id: uuid.UUID,
-        jwt_token: Optional[str] = Depends(oauth2_scheme),
-        api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)
+    project_id: uuid.UUID,
+    jwt_token: Optional[str] = Depends(oauth2_scheme),
+    api_key: Optional[HTTPAuthorizationCredentials] = Depends(header_scheme)
 ):
     if jwt_token:
         return verify_user_belongs_to_organization(get_organization_id(), get_current_user_from_jwt(jwt_token))
@@ -118,7 +126,9 @@ def verify_api_key_access(
     key_type, key_project_id = validate_api_key(api_key, project_id)
     return check_api_key(key_type, key_project_id, project_id, roles)
 
-def contains_special_characters(s, allow_spaces=True, allow_underscores=True, allow_special_chars=True):
+def contains_special_characters(
+    s, allow_spaces=True, allow_underscores=True, allow_special_chars=True
+):
     if s.strip() == "":
         return True
     
@@ -150,7 +160,9 @@ def check_organization_exists(organization_id: uuid.UUID):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found.")
     return organization
 
-def check_project_exists(project_id: uuid.UUID, organization_id: uuid.UUID = Depends(get_organization_id)):
+def check_project_exists(
+    project_id: uuid.UUID, organization_id: uuid.UUID = Depends(get_organization_id)
+):
     project = get_project_by_id(project_id, organization_id)
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
@@ -227,7 +239,9 @@ def get_interval_start(timestamp, reference_time, interval_unit, interval_value=
         weeks_since_reference = (timestamp - start_of_week).days // 7
         interval_start_week = (weeks_since_reference // interval_value) * interval_value
         interval_start = start_of_week + timedelta(weeks=interval_start_week)
-        return interval_start.replace(hour=0, minute=0, second=0, microsecond=0)
+        return interval_start.replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
 
     elif interval_unit.lower() in ['month', 'months']:
         # Calculate the "interval_value" month start from the reference time
@@ -235,7 +249,10 @@ def get_interval_start(timestamp, reference_time, interval_unit, interval_value=
         new_month = timestamp.month - month_offset
         if new_month <= 0:
             new_month += 12
-            return timestamp.replace(year=timestamp.year - 1, month=new_month, day=1, hour=0, minute=0, second=0, microsecond=0)
+            return timestamp.replace(
+                year=timestamp.year - 1, month=new_month, day=1,
+                hour=0, minute=0, second=0, microsecond=0
+            )
         return timestamp.replace(month=new_month, day=1, hour=0, minute=0, second=0, microsecond=0)
 
     else:
@@ -258,7 +275,11 @@ def aggregate_data(data, interval_value, interval_unit, stat, attribute, group_b
     reference_time = df['timestamp'].min()
 
     # Calculate the interval start times consistently using the reference time
-    df['interval_start'] = df.apply(lambda row: get_interval_start(row['timestamp'], reference_time, interval_unit, interval_value), axis=1)
+    df['interval_start'] = df.apply(
+        lambda row: get_interval_start(
+            row['timestamp'], reference_time, interval_unit, interval_value
+        ), axis=1
+    )
 
     # Check if 'interval_start' was successfully added
     if 'interval_start' not in df.columns:

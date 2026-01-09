@@ -33,8 +33,11 @@ def flatten_object(obj: dict, parent_key: str = '', sep: str = '$', return_value
         # Check if key contains dollar sign (reserved for flattening)
         if '$' in k:
             raise HTTPException(
-                status_code=400, 
-                detail=f"Key '{k}' contains the dollar sign ($) which is reserved for flattening. Please use a different character."
+                status_code=400,
+                detail=(
+                    f"Key '{k}' contains the dollar sign ($) which is reserved for flattening. "
+                    "Please use a different character."
+                )
             )
         new_key = f"{parent_key}{sep}{k}" if parent_key else k
         
@@ -55,8 +58,11 @@ def flatten_object(obj: dict, parent_key: str = '', sep: str = '$', return_value
                             items.append((new_key, f'list<{cassandra_type}>'))
                     else:
                         raise HTTPException(
-                            status_code=400, 
-                            detail=f"List at {new_key} contains unsupported complex types: {first_type.__name__}"
+                            status_code=400,
+                            detail=(
+                                f"List at {new_key} contains unsupported complex types: "
+                                f"{first_type.__name__}"
+                            )
                         )
                 else:
                     raise HTTPException(
@@ -99,8 +105,11 @@ def is_list_of_same_schema(items: list) -> bool:
 # Get collection by ID
 def get_collection_by_id(collection_id: uuid.UUID, project_id: uuid.UUID, organization_id: uuid.UUID):
 
-    query = "SELECT id, collection_name, description, tags, creation_date, project_id, organization_id FROM collection WHERE id=%s AND project_id=%s AND organization_id=%s LIMIT 1 ALLOW FILTERING"
-    return session.execute(query, (collection_id, project_id,organization_id)).one()
+    query = (
+        "SELECT id, collection_name, description, tags, creation_date, project_id, organization_id "
+        "FROM collection WHERE id=%s AND project_id=%s AND organization_id=%s LIMIT 1 ALLOW FILTERING"
+    )
+    return session.execute(query, (collection_id, project_id, organization_id)).one()
 
 # Insert a new collection into the database
 async def insert_collection(organization_id: uuid.UUID, project_id: uuid.UUID, data: CollectionCreateRequest):
@@ -109,7 +118,10 @@ async def insert_collection(organization_id: uuid.UUID, project_id: uuid.UUID, d
     VALUES (%s, %s, toTimestamp(now()), %s, %s, %s, %s)
     """
     collection_id = uuid.uuid4()
-    session.execute(query, (collection_id, data.name, data.description, organization_id, project_id, data.tags))
+    session.execute(query, (
+        collection_id, data.name, data.description,
+        organization_id, project_id, data.tags
+    ))
     return collection_id
 
 # Update an existing collection
@@ -137,7 +149,10 @@ async def delete_collection_from_db(collection_id: uuid.UUID):
 
 # Fetch a collection by its ID
 async def fetch_collection_by_name(organization_id: uuid.UUID, project_id: uuid.UUID, collection_name: str):
-    query = "SELECT * FROM collection WHERE collection_name=%s AND project_id=%s AND organization_id=%s ALLOW FILTERING"
+    query = (
+        "SELECT * FROM collection WHERE collection_name=%s AND project_id=%s "
+        "AND organization_id=%s ALLOW FILTERING"
+    )
     return session.execute(query, (collection_name, project_id, organization_id)).one()
 
 async def fetch_collection_schema(organization_name: str, project_name: str, collection_name: str):
@@ -147,7 +162,9 @@ async def fetch_collection_schema(organization_name: str, project_name: str, col
     FROM system_schema.columns 
     WHERE keyspace_name=%s AND table_name=%s
     """
-    rows = session.execute(schema_query, (organization_name, f"{project_name}_{collection_name}"))
+    rows = session.execute(
+        schema_query, (organization_name, f"{project_name}_{collection_name}")
+    )
     flat_schema = {row.column_name: row.type for row in rows}
     
     # If no schema found, try with lowercase as fallback
@@ -181,7 +198,9 @@ async def create_cassandra_table(organization_name: str, project_name: str, data
     has_key = any(key.lower() == 'key' for key in flattened_schema)
     if not has_key:
         flattened_schema['key'] = 'TEXT'
-    columns = ", ".join([f'"{col_name}" {col_type}' for col_name, col_type in flattened_schema.items()])
+    columns = ", ".join([
+        f'"{col_name}" {col_type}' for col_name, col_type in flattened_schema.items()
+    ])
     primary_key = "((day, key), timestamp)"
     create_table_query = f"""
     CREATE TABLE IF NOT EXISTS {keyspace_name}.{table_name} (
@@ -199,7 +218,10 @@ async def create_cassandra_table(organization_name: str, project_name: str, data
 # Delete a Cassandra table
 async def delete_cassandra_table(organization_id: uuid.UUID, project_id: uuid.UUID, collection_id: uuid.UUID):
     keyspace_name = get_organization_by_id(organization_id).organization_name
-    table_name = f"{get_project_by_id(project_id, organization_id).project_name}_{get_collection_by_id(collection_id, project_id, organization_id).collection_name}"
+    table_name = (
+        f"{get_project_by_id(project_id, organization_id).project_name}_"
+        f"{get_collection_by_id(collection_id, project_id, organization_id).collection_name}"
+    )
     query = f"DROP TABLE IF EXISTS {keyspace_name}.{table_name}"
     session.execute(query)
 
@@ -216,7 +238,10 @@ async def create_kafka_topic(organization_name: str, project_name: str, collecti
             print(f"Topic {topic} created successfully")
         except Exception as e:
             print(f"Failed to create topic {topic}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to create Kafka topic {topic}: {str(e)}")
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to create Kafka topic {topic}: {str(e)}"
+            )
 # Delete a Kafka topic
 async def delete_kafka_topic(organization_name: str, project_name: str, collection_name: str):
     kafka_topic_name = f"{organization_name}.{project_name}.{collection_name}"
@@ -262,7 +287,9 @@ async def insert_data_into_table(
         elif isinstance(flattened_record['timestamp'], str):
             try:
                 # Parse string to datetime object (schema expects TIMESTAMP)
-                flattened_record['timestamp'] = datetime.datetime.fromisoformat(flattened_record['timestamp'].replace('Z', '+00:00'))
+                flattened_record['timestamp'] = datetime.datetime.fromisoformat(
+                    flattened_record['timestamp'].replace('Z', '+00:00')
+                )
             except ValueError:
                 flattened_record['timestamp'] = datetime.datetime.utcnow()
         elif not isinstance(flattened_record['timestamp'], datetime.datetime):

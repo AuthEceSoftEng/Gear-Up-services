@@ -4,10 +4,16 @@ import docker
 from config import settings
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
-from utilities.collection_utils import check_collection_exists, get_collection_by_id
+from utilities.collection_utils import (
+    check_collection_exists, get_collection_by_id
+)
 from dependencies import check_organization_exists, verify_api_key_access, check_project_exists, verify_endpoint_access
 
-router = APIRouter(dependencies=[Depends(check_organization_exists), Depends(check_project_exists)])
+router = APIRouter(
+    dependencies=[
+        Depends(check_organization_exists), Depends(check_project_exists)
+    ]
+)
 TAG = "Get Collection Live Data"
 
 @router.post("/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/live_data", 
@@ -24,10 +30,14 @@ async def start_live_data_consumer(
         organization = get_organization_by_id(organization_id)
         organization_name = organization.organization_name
         project_name = get_project_by_id(project_id, organization_id).project_name
-        collection_name = get_collection_by_id(collection_id, project_id, organization_id).collection_name
+        collection_name = get_collection_by_id(
+            collection_id, project_id, organization_id
+        ).collection_name
 
         # Create container name and topic name
-        container_name = f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer"
+        container_name = (
+            f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer"
+        )
 
         # Initialize Docker client
         docker_client = docker.from_env()
@@ -59,9 +69,11 @@ async def start_live_data_consumer(
         "message": f"Consumer container started for collection '{collection_id}'."
     }
 
-@router.delete("/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/live_data", 
-             tags=[TAG],
-             dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)])
+@router.delete(
+    "/organizations/{organization_id}/projects/{project_id}/collections/{collection_id}/live_data",
+    tags=[TAG],
+    dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)]
+)
 async def stop_live_data_consumer(
     organization_id: uuid.UUID,
     project_id: uuid.UUID,
@@ -73,10 +85,14 @@ async def stop_live_data_consumer(
         organization = get_organization_by_id(organization_id)
         organization_name = organization.organization_name
         project_name = get_project_by_id(project_id, organization_id).project_name
-        collection_name = get_collection_by_id(collection_id, project_id, organization_id).collection_name
+        collection_name = get_collection_by_id(
+            collection_id, project_id, organization_id
+        ).collection_name
 
         # Create container name
-        container_name = f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer"
+        container_name = (
+            f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer"
+        )
 
         # Initialize Docker client
         docker_client = docker.from_env()
@@ -89,7 +105,9 @@ async def stop_live_data_consumer(
         except docker.errors.NotFound:
             raise HTTPException(
                 status_code=404,
-                detail=f"Live data consumer container not found for the collection '{collection_id}'"
+                detail=(
+                    f"Live data consumer container not found for the collection '{collection_id}'"
+                )
             )
 
     except Exception as e:
