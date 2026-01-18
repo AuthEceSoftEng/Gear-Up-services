@@ -10,7 +10,6 @@ routers/_pycache/
 .env
 test.py
 .venv
-nostradamus_examples.py
 # Distribution / packaging
 .Python
 build/

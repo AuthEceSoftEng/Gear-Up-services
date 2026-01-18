@@ -60,7 +60,6 @@ async def create_collection_service(
                 "CASSANDRA_PORT": settings.cassandra_port,
                 "COLLECTION_NAME": data.name,  # Just the collection name: test214
                 "PROJECT_NAME": project_name,  # Just the project name: test_special
-                # Just the organization name: test_nostradamus
                 "ORGANIZATION_NAME": organization_name
             },
             detach=True,

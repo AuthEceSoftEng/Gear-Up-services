@@ -1,7 +1,7 @@
 """Main FastAPI application entry point.
 
 This module initializes the FastAPI application and registers all routers
-for the Nostradamus IoTO API platform.
+for the Gear-Up services API platform.
 """
 
 from fastapi import FastAPI
@@ -14,8 +14,8 @@ app = FastAPI(
     title=settings.app_name,
     version="1.0.1",  # Change version here
     description=(
-        "The Nostradamus IoTO API provides endpoints for managing "
-        "the Nostradamus IoTO platform."
+        "The Gear-Up services API provides endpoints for managing "
+        "the Gear-Up services platform."
     ),
 )
 
