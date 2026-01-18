@@ -38,8 +38,7 @@ async def create_project_service(
 
     project = await create_project_in_db(organization_id, project_data)
     return {
-        "message": f"Project {
-            project_data.project_name} created succesfully",
+        "message": f"Project {project_data.project_name} created succesfully",
         "id": project}
 
 

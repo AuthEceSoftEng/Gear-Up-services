@@ -5,7 +5,8 @@ __pycache__/
 routers/_pycache/
 # C extensions
 *.so
-
+start_app.sh
+test_collection_api.py
 
 .env
 test.py

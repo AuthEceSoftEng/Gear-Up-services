@@ -45,8 +45,7 @@ async def create_organization_service(data: OrganizationCreateRequest):
         await delete_organization_from_db(org_id)
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to create organization: {
-                str(e)}")
+            detail=f"Failed to create organization: {str(e)}")
 
 # Get organization info service
 
@@ -80,8 +79,7 @@ async def delete_organization_service(organization):
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to delete organization: {
-                str(e)}")
+            detail=f"Failed to delete organization: {str(e)}")
 
 # Service to get all organizations
 

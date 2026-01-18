@@ -57,21 +57,16 @@ CREATE TABLE KafkaSink (
 """
 
     if interval_type == "tumbling":
-        window_start_sql = f"TUMBLE_START(`event_time`, INTERVAL '{every_n}' {
-            units.upper()})"
-        window_end_sql = f"TUMBLE_END(`event_time`, INTERVAL '{every_n}' {
-            units.upper()})"
-        window_sql = f"TUMBLE(`event_time`, INTERVAL '{every_n}' {
-            units.upper()})"
+        window_start_sql = f"TUMBLE_START(`event_time`, INTERVAL '{every_n}' {units.upper()})"
+        window_end_sql = f"TUMBLE_END(`event_time`, INTERVAL '{every_n}' {units.upper()})"
+        window_sql = f"TUMBLE(`event_time`, INTERVAL '{every_n}' {units.upper()})"
     elif interval_type == "sliding":
         window_start_sql = (
-            f"HOP_START(event_time, INTERVAL '{sliding_factor}' {
-                units.upper()}, " f"INTERVAL '{every_n}' {
-                units.upper()})")
+            f"HOP_START(event_time, INTERVAL '{sliding_factor}' {units.upper()}, "
+            f"INTERVAL '{every_n}' {units.upper()})")
         window_end_sql = (
-            f"HOP_END(event_time, INTERVAL '{sliding_factor}' {
-                units.upper()}, " f"INTERVAL '{every_n}' {
-                units.upper()})")
+            f"HOP_END(event_time, INTERVAL '{sliding_factor}' {units.upper()}, "
+            f"INTERVAL '{every_n}' {units.upper()})")
         window_sql = (
             f"HOP(event_time, INTERVAL '{sliding_factor}' {units.upper()}, "
             f"INTERVAL '{every_n}' {units.upper()})"

@@ -67,8 +67,7 @@ def flatten_object(
                     else:
                         raise HTTPException(
                             status_code=400, detail=(
-                                f"List at {new_key} contains unsupported complex types: " f"{
-                                    first_type.__name__}"))
+                                f"List at {new_key} contains unsupported complex types: {first_type.__name__}"))
                 else:
                     raise HTTPException(
                         status_code=400,
@@ -206,9 +205,7 @@ async def fetch_collection_schema(
     # If no schema found, try with lowercase as fallback
     if not flat_schema:
         rows = session.execute(
-            schema_query, (organization_name.lower(), f"{
-                project_name.lower()}_{
-                collection_name.lower()}"))
+            schema_query, (organization_name.lower(), f"{project_name.lower()}_{collection_name.lower()}"))
         flat_schema = {row.column_name: row.type for row in rows}
 
     return unflatten_schema(flat_schema)
@@ -322,13 +319,11 @@ async def delete_kafka_topic(
                 print(f"Failed to delete topic {topic}: {e}")
                 raise HTTPException(
                     status_code=500,
-                    detail=f"Failed to delete Kafka topic {topic}: {
-                        str(e)}")
+                    detail=f"Failed to delete Kafka topic {topic}: {str(e)}")
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to delete Kafka topic {kafka_topic_name}: {
-                str(e)}")
+            detail=f"Failed to delete Kafka topic {kafka_topic_name}: {str(e)}")
 
 
 def check_collection_exists(collection_id: uuid.UUID, project_id: uuid.UUID):

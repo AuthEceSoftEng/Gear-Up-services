@@ -255,9 +255,7 @@ async def get_collection_statistics(
     # If no schema found, try with lowercase as fallback
     if not schema:
         rows = session.execute(
-            schema_query, (organization_name.lower(), f"{
-                project_name.lower()}_{
-                collection_name.lower()}"))
+            schema_query, (organization_name.lower(), f"{project_name.lower()}_{collection_name.lower()}"))
         schema = {row.column_name: row.type for row in rows}
 
     # For the actual query, use proper quoting for case sensitivity

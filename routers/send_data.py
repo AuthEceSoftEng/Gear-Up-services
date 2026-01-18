@@ -97,20 +97,16 @@ def validate_message_against_simple_schema(
                     continue  # Accept null (None) values for other fields
             if expected_type == 'int' and not isinstance(value, int):
                 errors.append(
-                    f"Field '{field_name}' should be integer, got {
-                        type(value).__name__}")
+                    f"Field '{field_name}' should be integer, got {type(value).__name__}")
             elif expected_type == 'float' and not isinstance(value, (int, float)):
                 errors.append(
-                    f"Field '{field_name}' should be number, got {
-                        type(value).__name__}")
+                    f"Field '{field_name}' should be number, got {type(value).__name__}")
             elif expected_type == 'text' and not isinstance(value, str):
                 errors.append(
-                    f"Field '{field_name}' should be string, got {
-                        type(value).__name__}")
+                    f"Field '{field_name}' should be string, got {type(value).__name__}")
             elif expected_type == 'bool' and not isinstance(value, bool):
                 errors.append(
-                    f"Field '{field_name}' should be boolean, got {
-                        type(value).__name__}")
+                    f"Field '{field_name}' should be boolean, got {type(value).__name__}")
             elif expected_type == 'date' and isinstance(value, str):
                 try:
                     datetime.strptime(value, '%Y-%m-%d')

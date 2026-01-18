@@ -92,9 +92,7 @@ async def get_data_from_collection(
 
         # Try all lowercase
         rows = session.execute(
-            schema_query, (organization_name.lower(), f"{
-                project_name.lower()}_{
-                collection_name.lower()}"))
+            schema_query, (organization_name.lower(), f"{project_name.lower()}_{collection_name.lower()}"))
         schema = {row.column_name: row.type for row in rows}
 
         # If still empty, check if table exists at all
@@ -133,11 +131,22 @@ async def get_data_from_collection(
     conditions = []
     if filters:
         try:
-            filters_list = json.loads(filters)
+            filters_data = json.loads(filters)
+            # Handle both single filter dict and list of filters
+            if isinstance(filters_data, dict):
+                # Single filter - check if it has operands (AND/OR) or is a simple filter
+                if 'operands' in filters_data:
+                    filters_list = [filters_data]
+                else:
+                    filters_list = [filters_data]
+            else:
+                filters_list = filters_data
+            
             for f in filters_list:
-                if f['operator'].lower() == "or":
-                    or_conditions = []
-                    for operand in f["operands"]:
+                if f.get('operator', '').lower() in ["or", "and"]:
+                    logical_op = f['operator'].upper()
+                    logical_conditions = []
+                    for operand in f.get("operands", []):
                         filter_condition = generate_filter_condition(
                             operand["property_name"],
                             operand["operator"],
@@ -145,10 +154,10 @@ async def get_data_from_collection(
                         )
                         # Only add non-empty filter conditions
                         if filter_condition:
-                            or_conditions.append(filter_condition)
-                    # Only add OR clause if there are valid conditions
-                    if or_conditions:
-                        conditions.append(f"({' OR '.join(or_conditions)})")
+                            logical_conditions.append(filter_condition)
+                    # Only add logical clause if there are valid conditions
+                    if logical_conditions:
+                        conditions.append(f"({f' {logical_op} '.join(logical_conditions)})")
                 else:
                     filter_condition = generate_filter_condition(
                         f['property_name'],
@@ -214,8 +223,7 @@ async def get_data_from_collection(
                 order_by_dict = json.loads(order_by)
                 if order_by_dict['field'] not in schema:
                     raise HTTPException(
-                        status_code=422, detail=f"Order field '{
-                            order_by_dict['field']}' not in schema")
+                        status_code=422, detail=f"Order field '{order_by_dict['field']}' not in schema")
                 all_results.sort(
                     key=lambda x: x.get(
                         order_by_dict['field']) if x.get(

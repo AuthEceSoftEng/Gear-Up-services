@@ -49,8 +49,7 @@ async def create_collection_service(
     await create_cassandra_table(organization_name, project_name, data)
     await create_kafka_topic(organization_name, project_name, data.name)
     try:
-        container_name = f"{organization_name}_{project_name}_{
-            data.name}_consumer"
+        container_name = f"{organization_name}_{project_name}_{data.name}_consumer"
         docker_client.containers.run(
             "kafka-to-cassandra",  # Updated to use the new image name
             name=container_name,
@@ -68,12 +67,10 @@ async def create_collection_service(
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to start consumer container: {
-                str(e)}")
+            detail=f"Failed to start consumer container: {str(e)}")
     id = await insert_collection(organization_id, project_id, data)
     return {
-        "message": f"Collection {
-            data.name} created successfully with ID {id}"}
+        "message": f"Collection {data.name} created successfully with ID {id}"}
 
 
 async def update_collection_service(
@@ -108,8 +105,7 @@ async def delete_collection_service(
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to stop consumer container: {
-                str(e)}")
+            detail=f"Failed to stop consumer container: {str(e)}")
 
     # Delete associated resources
     await delete_cassandra_table(organization_id, project_id, collection_id)
