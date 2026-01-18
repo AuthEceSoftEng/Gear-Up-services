@@ -1,17 +1,22 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Body
-from dependencies import check_organization_exists, check_project_exists, verify_api_key_access, verify_endpoint_access, verify_write_access, get_organization_id
-from utilities.collection_utils import check_collection_exists, get_collection_by_id
-from typing import List, Dict, Union
-from utilities.collection_utils import fetch_collection_schema
+import json
 import uuid
-from config import settings
+from datetime import datetime
+from typing import Dict, List, Union
+
 from confluent_kafka import Producer
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from jsonschema import ValidationError, validate
+import jsonschema
+
+from config import settings
+from dependencies import (
+    check_project_exists,
+    get_organization_id,
+    verify_write_access,
+)
+from utilities.collection_utils import check_collection_exists, fetch_collection_schema, get_collection_by_id
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
-from datetime import datetime
-import json 
-import jsonschema
-from jsonschema import validate, ValidationError
 
 flush_threshold = 1
 router = APIRouter(dependencies=[Depends(check_project_exists)])
@@ -30,24 +35,24 @@ def convert_simple_schema_to_jsonschema(simple_schema: Dict[str, str]) -> Dict:
         'date': 'string',  # Will add format validation
         'timestamp': 'string'  # Will add format validation
     }
-    
+
     properties = {}
     required_fields = []
-    
+
     for field_name, field_type in simple_schema.items():
         json_type = type_mapping.get(field_type, 'string')
-        
+
         property_def = {"type": json_type}
-        
+
         # Add format validation for special types
         if field_type == 'date':
             property_def["format"] = "date"
         elif field_type == 'timestamp':
             property_def["pattern"] = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z?$"
-        
+
         properties[field_name] = property_def
         required_fields.append(field_name)
-    
+
     return {
         "type": "object",
         "properties": properties,
@@ -56,28 +61,31 @@ def convert_simple_schema_to_jsonschema(simple_schema: Dict[str, str]) -> Dict:
     }
 
 
-def validate_message_against_simple_schema(message: Dict, simple_schema: Dict[str, str]) -> tuple[bool, str]:
+def validate_message_against_simple_schema(
+    message: Dict, simple_schema: Dict[str, str]
+) -> tuple[bool, str]:
     """
     Validate message against simplified schema format
     """
     errors = []
-    
+
     # Check for required fields (excluding auto-generated ones)
     auto_generated_fields = {'key', 'timestamp', 'day'}
     required_fields = set(simple_schema.keys()) - auto_generated_fields
     message_fields = set(message.keys()) - auto_generated_fields
-    
+
     # Check for missing required fields
     missing_fields = required_fields - message_fields
     if missing_fields:
         errors.append(f"Missing required fields: {', '.join(missing_fields)}")
-    
+
     # Check for extra fields
     extra_fields = message_fields - set(simple_schema.keys())
     if extra_fields:
         errors.append(f"Extra fields not allowed: {', '.join(extra_fields)}")
-    
-    # Validate field types, allow None (null) values for all fields except 'key' and 'timestamp'
+
+    # Validate field types, allow None (null) values for all fields except
+    # 'key' and 'timestamp'
     for field_name, expected_type in simple_schema.items():
         if field_name in message:
             value = message[field_name]
@@ -88,27 +96,42 @@ def validate_message_against_simple_schema(message: Dict, simple_schema: Dict[st
                 else:
                     continue  # Accept null (None) values for other fields
             if expected_type == 'int' and not isinstance(value, int):
-                errors.append(f"Field '{field_name}' should be integer, got {type(value).__name__}")
+                errors.append(
+                    f"Field '{field_name}' should be integer, got {
+                        type(value).__name__}")
             elif expected_type == 'float' and not isinstance(value, (int, float)):
-                errors.append(f"Field '{field_name}' should be number, got {type(value).__name__}")
+                errors.append(
+                    f"Field '{field_name}' should be number, got {
+                        type(value).__name__}")
             elif expected_type == 'text' and not isinstance(value, str):
-                errors.append(f"Field '{field_name}' should be string, got {type(value).__name__}")
+                errors.append(
+                    f"Field '{field_name}' should be string, got {
+                        type(value).__name__}")
             elif expected_type == 'bool' and not isinstance(value, bool):
-                errors.append(f"Field '{field_name}' should be boolean, got {type(value).__name__}")
+                errors.append(
+                    f"Field '{field_name}' should be boolean, got {
+                        type(value).__name__}")
             elif expected_type == 'date' and isinstance(value, str):
                 try:
                     datetime.strptime(value, '%Y-%m-%d')
                 except ValueError:
-                    errors.append(f"Field '{field_name}' should be valid date format (YYYY-MM-DD)")
+                    errors.append(
+                        f"Field '{field_name}' should be valid date format (YYYY-MM-DD)")
             elif expected_type == 'timestamp' and isinstance(value, str):
                 try:
                     datetime.fromisoformat(value.replace('Z', '+00:00'))
                 except ValueError:
-                    errors.append(f"Field '{field_name}' should be valid timestamp format (ISO 8601)")
+                    errors.append(
+                        f"Field '{field_name}' should be valid timestamp format (ISO 8601)")
     return len(errors) == 0, '; '.join(errors)
 
 
-@router.post("/projects/{project_id}/collections/{collection_id}/send_data", tags=[TAG], dependencies=[Depends(check_collection_exists), Depends(verify_endpoint_access)])
+@router.post(
+    "/projects/{project_id}/collections/{collection_id}/send_data",
+    tags=[TAG],
+    dependencies=[
+        Depends(check_collection_exists),
+        Depends(verify_write_access)])
 async def send_data_to_collection(
     project_id: uuid.UUID,
     collection_id: uuid.UUID,
@@ -118,20 +141,24 @@ async def send_data_to_collection(
         'bootstrap.servers': settings.kafka_brokers,
         'queue.buffering.max.messages': 200000
     })
-    
+
     organization_id = get_organization_id()
-    organization_name = get_organization_by_id(organization_id).organization_name
+    organization_name = get_organization_by_id(
+        organization_id).organization_name
     project_name = get_project_by_id(project_id, organization_id).project_name
-    collection = get_collection_by_id(collection_id, project_id, organization_id)
+    collection = get_collection_by_id(
+        collection_id, project_id, organization_id)
     collection_name = collection.collection_name
     topic_name = f"{organization_name}.{project_name}.{collection_name}"
-    
+
     # Get the collection's schema
     schema = await fetch_collection_schema(organization_name, project_name, collection_name)
     print(f"Schema for collection '{collection_name}': {schema}")
-    
+
     if not schema:
-        raise HTTPException(status_code=400, detail=f"Collection '{collection_name}' does not have a defined schema")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Collection '{collection_name}' does not have a defined schema")
 
     # Format data as a list of messages
     if isinstance(data, Dict):
@@ -145,10 +172,12 @@ async def send_data_to_collection(
     for i, original_message in enumerate(messages):
         # Create a copy to avoid modifying the original
         message = original_message.copy()
-        
-        # STEP 1: Validate original message structure against schema (before adding auto-fields)
-        is_valid, error_msg = validate_message_against_simple_schema(original_message, schema)
-        
+
+        # STEP 1: Validate original message structure against schema (before
+        # adding auto-fields)
+        is_valid, error_msg = validate_message_against_simple_schema(
+            original_message, schema)
+
         if not is_valid:
             invalid_messages.append({
                 "message_index": i,
@@ -156,17 +185,19 @@ async def send_data_to_collection(
                 "error": error_msg
             })
             continue
-        
+
         # STEP 2: Add required auto-generated fields if they don't exist
         if 'key' not in message:
             message['key'] = "key"
-            
+
         if 'timestamp' not in message:
-            message['timestamp'] = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+            message['timestamp'] = datetime.utcnow().strftime(
+                '%Y-%m-%dT%H:%M:%SZ')
             print(f"Added missing 'timestamp' field to message {i}")
         # Convert the 'timestamp' string to a datetime object and extract 'day'
         try:
-            timestamp_dt = datetime.fromisoformat(message['timestamp'].replace('Z', '+00:00'))
+            timestamp_dt = datetime.fromisoformat(
+                message['timestamp'].replace('Z', '+00:00'))
             message['day'] = timestamp_dt.strftime('%Y-%m-%d')
         except ValueError:
             invalid_messages.append({
@@ -175,10 +206,11 @@ async def send_data_to_collection(
                 "error": f"Invalid timestamp format: {message.get('timestamp', 'missing')}"
             })
             continue
-        
+
         # STEP 3: Final validation with all fields
-        final_is_valid, final_error = validate_message_against_simple_schema(message, schema)
-        
+        final_is_valid, final_error = validate_message_against_simple_schema(
+            message, schema)
+
         if final_is_valid:
             valid_messages.append(message)
         else:
@@ -195,7 +227,7 @@ async def send_data_to_collection(
     # If there are invalid messages, return detailed error
     if invalid_messages:
         raise HTTPException(
-            status_code=400, 
+            status_code=400,
             detail={
                 "message": "Some messages failed schema validation",
                 "total_messages": len(messages),
@@ -205,14 +237,17 @@ async def send_data_to_collection(
                 "schema": schema
             }
         )
-    
+
     # Send valid messages to Kafka
     for i, message_data in enumerate(valid_messages):
         # Extract the key from the message_data
         message_key = message_data.pop('key')
-    
+
         # Send the rest of the message data to Kafka, excluding the key
-        kafka_producer.produce(topic_name, key=message_key, value=json.dumps(message_data))
+        kafka_producer.produce(
+            topic_name,
+            key=message_key,
+            value=json.dumps(message_data))
         if (i + 1) % flush_threshold == 0:
             kafka_producer.flush()
 
@@ -220,5 +255,4 @@ async def send_data_to_collection(
 
     return {
         "message": f"Data sent to collection '{collection_name}' successfully.",
-        "processed_count": len(valid_messages)
-    }
+        "processed_count": len(valid_messages)}

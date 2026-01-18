@@ -1,20 +1,44 @@
-from pydantic import BaseModel
-from typing import List, Optional
+# pylint: disable=too-few-public-methods
+"""Project data models.
+
+This module defines Pydantic models for project-related requests and responses.
+"""
+
 import uuid
+from typing import List, Optional
+
+from pydantic import BaseModel
 
 
 class ProjectCreateRequest(BaseModel):
+    """Request model for creating a new project.
+    
+    Attributes:
+        project_name: The project name.
+        description: Project description (optional).
+        tags: List of tags for categorization.
+    """
     project_name: str
     description: Optional[str]
     tags: List[str]
 
 
 class ProjectUpdateRequest(BaseModel):
+    """Request model for updating an existing project.
+    
+    Attributes:
+        description: Updated description (optional).
+        tags: Updated tags list (optional).
+    """
     description: Optional[str]
     tags: Optional[List[str]]
 
 
 class ProjectResponse(BaseModel):
+    """Response model for project information.
+    
+    Contains complete project details including IDs, names, and metadata.
+    """
     organization_id: uuid.UUID
     project_id: uuid.UUID
     organization_name: str
@@ -22,4 +46,3 @@ class ProjectResponse(BaseModel):
     description: Optional[str]
     tags: List[str]
     creation_date: str
-

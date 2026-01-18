@@ -1,19 +1,45 @@
-from pydantic import BaseModel
-from typing import List
+"""Organization data models.
+
+This module defines Pydantic models for organization-related requests and responses.
+"""
+
 import uuid
+from typing import List
+
+from pydantic import BaseModel
+
 
 class OrganizationCreateRequest(BaseModel):
+    """Request model for creating a new organization.
+    
+    Attributes:
+        organization_name: The organization name.
+        description: Description of the organization.
+        tags: List of tags for categorization.
+    """
     organization_name: str
     description: str
     tags: List[str] = []
 
+
 class OrganizationUpdateRequest(BaseModel):
+    """Request model for updating an existing organization.
+    
+    Attributes:
+        description: Updated description (optional).
+        tags: Updated tags list (optional).
+    """
     description: str = None
     tags: List[str] = None
 
+
 class OrganizationResponse(BaseModel):
+    """Response model for organization information.
+    
+    Contains complete organization details including ID, name, and metadata.
+    """
     organization_id: uuid.UUID
     organization_name: str
     description: str
-    creation_date: str  
+    creation_date: str
     tags: List[str] = None
