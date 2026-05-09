@@ -1,15 +1,65 @@
 """Main FastAPI application entry point.
 
-This module initializes the FastAPI application and registers all routers
-for the Gear-Up services API platform.
+This module initializes the FastAPI application and registers all routers,
+middleware, and exception handlers for the Gear-Up services API platform.
 """
 
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi.util import get_remote_address
+
 from config import settings
+from core.exceptions import AppException, app_exception_handler
+from core.middleware import RequestLoggingMiddleware
 from routers import (
-    auth, organization, project, project_keys, collections,
-    send_data, get_data, get_data_stats, delete_data
+    auth,
+    collections,
+    delete_data,
+    get_data,
+    get_data_stats,
+    organization,
+    project,
+    project_keys,
+    send_data,
 )
+from routers.health import router as health_router
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    """Manage application startup and shutdown events."""
+    del application
+    logger.info("Starting Gear-Up API")
+    if settings.environment != "development":
+        if settings.jwt_secret_key == "supersecretkey":
+            raise RuntimeError(
+                "JWT_SECRET_KEY must be changed from default in production"
+            )
+        if settings.api_key_secret == "default-api-key-secret":
+            raise RuntimeError(
+                "API_KEY_SECRET must be changed from default in production"
+            )
+    yield
+    from utilities.cassandra_connector import shutdown_cassandra
+
+    shutdown_cassandra()
+    logger.info("Gear-Up API shutdown complete")
+
+
+# Rate limiter
+limiter = Limiter(
+    key_func=get_remote_address, default_limits=[settings.rate_limit_default]
+)
+
 app = FastAPI(
     title=settings.app_name,
     version="1.0.1",  # Change version here
@@ -17,9 +67,27 @@ app = FastAPI(
         "The Gear-Up services API provides endpoints for managing "
         "the Gear-Up services platform."
     ),
+    lifespan=lifespan,
 )
 
-# app.include_router(managerial.router)
+# Exception handlers
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
+app.add_exception_handler(AppException, app_exception_handler)  # type: ignore[arg-type]
+
+# Middleware stack
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins.split(","),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(SlowAPIMiddleware)
+
+# Routers
+app.include_router(health_router)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(organization.router, prefix="/api/v1")
 app.include_router(project.router, prefix="/api/v1")
