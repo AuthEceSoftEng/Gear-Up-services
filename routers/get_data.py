@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Union
@@ -19,6 +20,7 @@ from utilities.collection_utils import check_collection_exists, get_collection_b
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
 
+logger = logging.getLogger(__name__)
 
 session = get_cassandra_session()
 
@@ -76,8 +78,8 @@ async def get_data_from_collection(
     """
 
     # Debug information
-    print(
-        f"Looking for schema with: keyspace={organization_name}, table={project_name}_{collection_name}")
+    logger.debug(
+        "Looking for schema with: keyspace=%s, table=%s_%s", organization_name, project_name, collection_name)
 
     # IMPORTANT: For system_schema queries, Cassandra requires EXACT case
     # matching
@@ -88,7 +90,7 @@ async def get_data_from_collection(
 
     # If no schema found, try fallbacks with different case combinations
     if not schema:
-        print("No schema found with exact case, trying alternative cases...")
+        logger.debug("No schema found with exact case, trying alternative cases...")
 
         # Try all lowercase
         rows = session.execute(
@@ -101,7 +103,7 @@ async def get_data_from_collection(
             tables = [
                 r.table_name for r in session.execute(
                     table_query, (organization_name,))]
-            print(f"Tables in keyspace: {tables}")
+            logger.debug("Tables in keyspace: %s", tables)
 
             # Only raise error if we need to validate attributes
             if attributes:

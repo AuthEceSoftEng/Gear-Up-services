@@ -1,7 +1,10 @@
+import logging
 import uuid
 from typing import List
 
 from fastapi import HTTPException
+
+logger = logging.getLogger(__name__)
 
 from dependencies import contains_special_characters
 from models.organization_models import OrganizationCreateRequest, OrganizationResponse, OrganizationUpdateRequest
@@ -51,7 +54,7 @@ async def create_organization_service(data: OrganizationCreateRequest):
 
 
 async def get_organization_info_service(org) -> OrganizationResponse:
-    print(org)
+    logger.debug("Organization: %s", org)
     return OrganizationResponse(
         organization_id=org.id,
         organization_name=org.organization_name,

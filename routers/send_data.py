@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from datetime import datetime
 from typing import Dict, List, Union
@@ -17,6 +18,8 @@ from dependencies import (
 from utilities.collection_utils import check_collection_exists, fetch_collection_schema, get_collection_by_id
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
+
+logger = logging.getLogger(__name__)
 
 flush_threshold = 1
 router = APIRouter(dependencies=[Depends(check_project_exists)])
@@ -149,7 +152,7 @@ async def send_data_to_collection(
 
     # Get the collection's schema
     schema = await fetch_collection_schema(organization_name, project_name, collection_name)
-    print(f"Schema for collection '{collection_name}': {schema}")
+    logger.debug("Schema for collection '%s': %s", collection_name, schema)
 
     if not schema:
         raise HTTPException(
@@ -189,7 +192,7 @@ async def send_data_to_collection(
         if 'timestamp' not in message:
             message['timestamp'] = datetime.utcnow().strftime(
                 '%Y-%m-%dT%H:%M:%SZ')
-            print(f"Added missing 'timestamp' field to message {i}")
+            logger.debug("Added missing 'timestamp' field to message %d", i)
         # Convert the 'timestamp' string to a datetime object and extract 'day'
         try:
             timestamp_dt = datetime.fromisoformat(
@@ -217,8 +220,8 @@ async def send_data_to_collection(
                 "error": final_error
             })
 
-    print(f"Valid messages: {valid_messages}")
-    print(f"Invalid messages: {invalid_messages}")
+    logger.debug("Valid messages: %s", valid_messages)
+    logger.debug("Invalid messages: %s", invalid_messages)
 
     # If there are invalid messages, return detailed error
     if invalid_messages:

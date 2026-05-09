@@ -1,5 +1,8 @@
 import datetime
+import logging
 import uuid
+
+logger = logging.getLogger(__name__)
 from collections.abc import Mapping, Sequence
 from typing import Any, Dict, List
 
@@ -281,7 +284,7 @@ async def create_kafka_topic(
         collection_name: str):
     kafka_topic_name = f"{organization_name}.{project_name}.{collection_name}"
     kafka_admin_client = get_kafka_admin_client()
-    print(kafka_admin_client)
+    logger.debug("Kafka admin client: %s", kafka_admin_client)
     new_topic = NewTopic(
         kafka_topic_name,
         num_partitions=1,
@@ -290,9 +293,9 @@ async def create_kafka_topic(
     for topic, f in fs.items():
         try:
             f.result()  # The result itself is None
-            print(f"Topic {topic} created successfully")
+            logger.info("Topic %s created successfully", topic)
         except Exception as e:
-            print(f"Failed to create topic {topic}: {e}")
+            logger.error("Failed to create topic %s: %s", topic, e)
             raise HTTPException(
                 status_code=500,
                 detail=f"Failed to create Kafka topic {topic}: {str(e)}"
@@ -314,9 +317,9 @@ async def delete_kafka_topic(
         for topic, f in fs.items():
             try:
                 f.result(timeout=30)  # 30-second timeout
-                print(f"Topic {topic} deleted successfully")
+                logger.info("Topic %s deleted successfully", topic)
             except Exception as e:
-                print(f"Failed to delete topic {topic}: {e}")
+                logger.error("Failed to delete topic %s: %s", topic, e)
                 raise HTTPException(
                     status_code=500,
                     detail=f"Failed to delete Kafka topic {topic}: {str(e)}")

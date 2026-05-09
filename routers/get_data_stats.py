@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -17,6 +18,9 @@ from dependencies import (
 )
 from utilities.collection_utils import check_collection_exists
 from utilities.cassandra_connector import get_cassandra_session
+
+logger = logging.getLogger(__name__)
+
 session = get_cassandra_session()
 
 router = APIRouter(dependencies=[Depends(check_project_exists)])
@@ -372,10 +376,8 @@ async def get_collection_statistics(
             aggregated_data = results_list
 
     except Exception as e:
-        print("ERROR!")
-        print("---------------------------")
-        print(e)
-        return []
+        logger.error("Statistics aggregation failed: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Statistics aggregation failed: {str(e)}") from e
 
     if order:
         aggregated_data.sort(
