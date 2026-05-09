@@ -6,6 +6,7 @@ confluent-kafka==2.4.0
 kafka-python==2.0.2
 pydantic==2.7.2
 docker==7.1.0
+numpy<2.0
 pandas==2.0.3
 pytest
 httpx
@@ -13,6 +14,7 @@ pytest-asyncio
 python-dotenv
 python-jose
 passlib[bcrypt]
+bcrypt<4.0
 pydantic-settings==2.7.1
 python-multipart==0.0.20
 jsonschema

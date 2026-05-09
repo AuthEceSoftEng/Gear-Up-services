@@ -21,7 +21,15 @@ from utilities.collection_utils import (
 )
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
-docker_client = docker.from_env()
+from utilities.docker_utils import get_docker_client_or_503
+
+_docker_client = None
+
+def get_docker_client():
+    global _docker_client
+    if _docker_client is None:
+        _docker_client = get_docker_client_or_503()
+    return _docker_client
 
 
 async def create_collection_service(
@@ -50,6 +58,7 @@ async def create_collection_service(
     await create_kafka_topic(organization_name, project_name, data.name)
     try:
         container_name = f"{organization_name}_{project_name}_{data.name}_consumer"
+        docker_client = get_docker_client()
         docker_client.containers.run(
             "kafka-to-cassandra",  # Updated to use the new image name
             name=container_name,
@@ -64,6 +73,8 @@ async def create_collection_service(
             detach=True,
             restart_policy={"Name": "always"}
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
@@ -99,9 +110,12 @@ async def delete_collection_service(
     # Stop and remove the consumer container
     try:
         container_name = f"{organization_name}_{project_name}_{collection_name}_consumer"
+        docker_client = get_docker_client()
         container = docker_client.containers.get(container_name)
         container.stop()
         container.remove()
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,

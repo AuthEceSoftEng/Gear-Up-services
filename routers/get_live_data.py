@@ -9,6 +9,7 @@ import uuid
 import docker
 from fastapi import APIRouter, Depends, HTTPException
 from config import settings
+from utilities.docker_utils import get_docker_client_or_503
 from utilities.organization_utils import get_organization_by_id
 from utilities.project_utils import get_project_by_id
 from utilities.collection_utils import (
@@ -70,7 +71,7 @@ async def start_live_data_consumer(
             f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer")
 
         # Initialize Docker client
-        docker_client = docker.from_env()
+        docker_client = get_docker_client_or_503()
 
         # Run the Docker container for the Kafka consumer
         docker_client.containers.run(
@@ -89,6 +90,8 @@ async def start_live_data_consumer(
             restart_policy={
                 "Name": "always"})
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
@@ -140,7 +143,7 @@ async def stop_live_data_consumer(
             f"{organization_name}_{project_name}_{collection_name}_{api_key}_live_consumer")
 
         # Initialize Docker client
-        docker_client = docker.from_env()
+        docker_client = get_docker_client_or_503()
 
         # Try to get and stop the container
         try:
@@ -155,6 +158,8 @@ async def stop_live_data_consumer(
                 )
             ) from None
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
