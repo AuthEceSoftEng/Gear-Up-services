@@ -69,7 +69,7 @@ def validate_api_key(api_key: str, project_id: uuid.UUID):
     Raises:
         HTTPException: If API key is invalid.
     """
-    print(f"Validating API key: {api_key} for project: {project_id}")
+    # API key value intentionally not logged for security
     query = (
         "SELECT key_type, project_id FROM api_keys "
         "WHERE api_key=%s AND project_id=%s LIMIT 1 allow filtering"

@@ -43,7 +43,11 @@ async def get_organization_info():
 # PUT: Update the current organization
 
 
-@router.put("/organization/gear-up", tags=[TAG])
+@router.put(
+    "/organization/gear-up",
+    tags=[TAG],
+    dependencies=[Depends(verify_user_belongs_to_organization)],
+)
 async def update_organization(
     data: OrganizationUpdateRequest
 ):
