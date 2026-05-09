@@ -7,10 +7,10 @@ including creation, password updates, and deletion.
 import uuid
 
 from fastapi import HTTPException
-from passlib.context import CryptContext
 
 from dependencies import contains_special_characters
 from models.user_models import UserRequest
+from services.auth_service import hash_password
 from utilities.user_utils import (
     delete_user_from_db,
     get_all_users_in_organization,
@@ -19,9 +19,6 @@ from utilities.user_utils import (
     insert_user,
     update_user_password_in_db
 )
-
-# Initialize the password hashing context
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 async def create_user_service(
@@ -56,7 +53,7 @@ async def create_user_service(
     if existing_user:
         raise HTTPException(status_code=409, detail="Username already exists")
 
-    hashed_password = pwd_context.hash(user_data.password)
+    hashed_password = hash_password(user_data.password)
     user_id = uuid.uuid4()
 
     await insert_user(user_id, organization_id, user_data.username, hashed_password)
@@ -122,7 +119,7 @@ async def update_user_password_service(
             status_code=403,
             detail="Unauthorized to update password for this user")
 
-    hashed_password = pwd_context.hash(data.password)
+    hashed_password = hash_password(data.password)
     await update_user_password_in_db(user_to_update.id, hashed_password)
 
     return {"message": "User password updated successfully"}
